@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import func, select
 
 from app.api.deps import CurrentUser, SessionDep
-from app.core.errors import NotFoundError
+from app.core.errors import ConflictError, NotFoundError
 from app.core.rate_limit import rate_limit
 from app.models import CodeChunk, CodeSymbol, IndexingJob, Repository, RepositoryFile
 from app.schemas.repository import (
@@ -16,9 +16,13 @@ from app.schemas.repository import (
     RepositoryOut,
     SymbolOut,
 )
+from app.schemas.search import SearchRequest, SearchResponse
 from app.services import repositories as repo_service
+from app.services.embeddings.providers import get_embedding_provider
 from app.services.github.client import GitHubClient
 from app.services.ingestion.worker import enqueue_indexing
+from app.services.retrieval.query import preprocess_query
+from app.services.retrieval.search import hybrid_search
 
 router = APIRouter(prefix="/repositories", tags=["repositories"])
 
@@ -101,3 +105,21 @@ async def list_symbols(repo_id: UUID, user: CurrentUser, session: SessionDep, q:
     if q:
         stmt = stmt.where(CodeSymbol.qualified_name.ilike(f"%{q.replace('%', '').replace('_', r'\_')}%"))
     return list((await session.scalars(stmt.order_by(CodeSymbol.file_path, CodeSymbol.start_line).limit(limit))).all())
+
+
+@router.post("/{repo_id}/search", response_model=SearchResponse)
+async def search_code(repo_id: UUID, body: SearchRequest, user: CurrentUser, session: SessionDep) -> SearchResponse:
+    """Hybrid code search (vector + keyword + symbol/path) with a per-signal score breakdown."""
+    repo = await repo_service.get_owned_repository(session, user, repo_id)
+    if repo.status != "ready":
+        raise ConflictError(f"Repository is {repo.status}; search is available once indexing has finished")
+    provider = get_embedding_provider()
+    pq = preprocess_query(body.query)
+    res = await hybrid_search(
+        session, repo.id, pq, provider, top_k=body.top_k, language=body.language, path_prefix=body.path_prefix,
+        mode=body.mode, do_rerank=body.rerank, total_chunks=repo.chunk_count,
+    )  # fmt: skip
+    return SearchResponse(
+        results=[c.to_dict() for c in res.chunks], evidence=res.evidence, timings_ms={k: round(v, 2) for k, v in res.timings_ms.items()},
+        candidate_counts=res.candidate_counts, query={"keywords": pq.keywords, "identifiers": pq.identifiers, "paths": pq.paths}, embedding=provider.describe(),
+    )  # fmt: skip

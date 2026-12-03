@@ -46,3 +46,39 @@ def read_tree(root: Path) -> dict[str, bytes]:
 
 def json_response(data, status=200) -> httpx.Response:
     return httpx.Response(status, content=json.dumps(data), headers={"content-type": "application/json"})
+
+
+class FakeLLM:
+    """Test double implementing the LLMClient protocol. `responder(messages) -> str` scripts the model output."""
+
+    provider = "fake"
+    model = "fake-model-1"
+
+    def __init__(self, responder):
+        self.responder = responder
+        self.calls: list[list[dict[str, str]]] = []
+
+    async def complete(self, messages, *, json_mode=False, max_tokens=None, temperature=None):
+        from app.services.llm.base import LLMResponse
+
+        self.calls.append(messages)
+        return LLMResponse(text=self.responder(messages), model=self.model, provider=self.provider, usage={"total_tokens": 1})
+
+    async def stream(self, messages, *, max_tokens=None, temperature=None):
+        self.calls.append(messages)
+        text = self.responder(messages)
+        for i in range(0, len(text), 25):
+            yield text[i : i + 25]
+
+    async def aclose(self):
+        return None
+
+
+def parse_sse(body: str) -> list[tuple[str, dict]]:
+    events = []
+    for block in body.strip().split("\n\n"):
+        lines = block.split("\n")
+        ev = next(line[7:] for line in lines if line.startswith("event: "))
+        data = next(line[6:] for line in lines if line.startswith("data: "))
+        events.append((ev, json.loads(data)))
+    return events

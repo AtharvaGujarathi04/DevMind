@@ -70,6 +70,10 @@ class Settings(BaseSettings):
     retrieval_candidates: int = 40
     retrieval_rrf_k: int = 60
     retrieval_rerank: bool = True
+    retrieval_exact_scan_max_chunks: int = 30_000  # below this, vector search is an exact scan (no HNSW recall loss)
+    retrieval_hnsw_ef_search: int = 400
+    retrieval_max_per_file: int = 4
+    context_max_chunk_lines: int = 90
     context_max_chars: int = 24_000
     context_max_chunks: int = 10
     chat_history_turns: int = 6
