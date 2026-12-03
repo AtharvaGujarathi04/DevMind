@@ -1,0 +1,22 @@
+{
+  "name": "sample_repo",
+  "description": "ShopDemo fixture (Python + TypeScript + JavaScript + Java), bundled with the test-suite. Small and fully inspectable.",
+  "questions": [
+    {"id": "s01", "question": "Where is the JWT generated?", "expected_files": ["server/auth.py"], "expected_symbols": ["create_jwt"], "expected_keywords": ["create_jwt", "HS256"]},
+    {"id": "s02", "question": "How does user registration work?", "expected_files": ["server/auth.py"], "expected_symbols": ["register_user"], "expected_keywords": ["register_user", "hash_password"]},
+    {"id": "s03", "question": "How are passwords hashed?", "expected_files": ["server/auth.py"], "expected_symbols": ["hash_password"], "expected_keywords": ["PBKDF2"]},
+    {"id": "s04", "question": "Where is the database connection initialized?", "expected_files": ["server/db.py"], "expected_symbols": ["init_db"], "expected_keywords": ["init_db", "sqlite"]},
+    {"id": "s05", "question": "How is the order total with tax calculated?", "expected_files": ["server/orders.py"], "expected_symbols": ["calculate_total"], "expected_keywords": ["TAX_RATE"]},
+    {"id": "s06", "question": "Explain the order processing flow", "expected_files": ["server/orders.py", "server/api.py"], "expected_symbols": ["create_order", "process_payment"], "expected_keywords": ["create_order", "process_payment"]},
+    {"id": "s07", "question": "What happens when an API request fails?", "expected_files": ["server/api.py"], "expected_symbols": ["handle_api_error"], "expected_keywords": ["handle_api_error"]},
+    {"id": "s08", "question": "How does the frontend communicate with the backend?", "expected_files": ["web/src/apiClient.ts"], "expected_symbols": ["request"], "expected_keywords": ["fetch"]},
+    {"id": "s09", "question": "How does the web client retry failed requests?", "expected_files": ["web/src/apiClient.ts"], "expected_symbols": ["request"], "expected_keywords": ["retries"]},
+    {"id": "s10", "question": "How is inventory stock reserved?", "expected_files": ["java/src/main/java/shop/InventoryService.java"], "expected_symbols": ["reserve"], "expected_keywords": ["reserve", "insufficient"]},
+    {"id": "s11", "question": "Add a product to the shopping cart", "expected_files": ["web/src/cart.js"], "expected_symbols": ["addToCart"], "expected_keywords": ["addToCart"]},
+    {"id": "s12", "question": "Which functions handle the login endpoint?", "expected_files": ["server/api.py", "server/auth.py"], "expected_symbols": ["login_route", "login"], "expected_keywords": ["login_route"]},
+    {"id": "s13", "question": "How is a token verified and checked for expiry?", "expected_files": ["server/auth.py"], "expected_symbols": ["verify_token"], "expected_keywords": ["verify_token", "expired"]},
+    {"id": "s14", "question": "Where is an order cancelled?", "expected_files": ["server/orders.py"], "expected_symbols": ["cancel_order"], "expected_keywords": ["cancel_order"]},
+    {"id": "s15", "question": "Where is the tax rate configured?", "expected_files": ["server/config.py"], "expected_symbols": [], "expected_keywords": ["TAX_RATE"]},
+    {"id": "s16", "question": "Where does the client store the auth token?", "expected_files": ["web/src/apiClient.ts"], "expected_symbols": ["saveToken"], "expected_keywords": ["localStorage"]}
+  ]
+}

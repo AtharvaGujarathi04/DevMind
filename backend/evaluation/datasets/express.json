@@ -1,0 +1,30 @@
+{
+  "name": "express",
+  "description": "expressjs/express pinned at commit 43fca52d28a422c8be48fd489cbd4f2d6152bab6. Expected files/symbols were written by reading the source at that commit.",
+  "repository": "https://github.com/expressjs/express",
+  "commit": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+  "questions": [
+    {"id": "e01", "question": "How does Express create an application instance?", "expected_files": ["lib/express.js"], "expected_symbols": ["createApplication"], "expected_keywords": ["createApplication"]},
+    {"id": "e02", "question": "Where is middleware mounted with app.use?", "expected_files": ["lib/application.js"], "expected_symbols": ["app.use"], "expected_keywords": ["use"]},
+    {"id": "e03", "question": "How does res.send choose the content type and send the body?", "expected_files": ["lib/response.js"], "expected_symbols": ["res.send"], "expected_keywords": ["Content-Type"]},
+    {"id": "e04", "question": "Where is res.json implemented?", "expected_files": ["lib/response.js"], "expected_symbols": ["res.json"], "expected_keywords": ["json"]},
+    {"id": "e05", "question": "How are cookies set on the response?", "expected_files": ["lib/response.js"], "expected_symbols": ["res.cookie"], "expected_keywords": ["cookie"]},
+    {"id": "e06", "question": "How does req.accepts perform content negotiation?", "expected_files": ["lib/request.js"], "expected_symbols": ["req.accepts"], "expected_keywords": ["accepts"]},
+    {"id": "e07", "question": "How does the view class look up a template file?", "expected_files": ["lib/view.js"], "expected_symbols": ["View.prototype.lookup"], "expected_keywords": ["lookup"]},
+    {"id": "e08", "question": "How does app.render render a view with a callback?", "expected_files": ["lib/application.js"], "expected_symbols": ["app.render"], "expected_keywords": ["render"]},
+    {"id": "e09", "question": "How is the trust proxy setting compiled?", "expected_files": ["lib/utils.js"], "expected_symbols": ["compileTrust"], "expected_keywords": ["trust"]},
+    {"id": "e10", "question": "How does app.listen start the HTTP server?", "expected_files": ["lib/application.js"], "expected_symbols": ["app.listen"], "expected_keywords": ["listen"]},
+    {"id": "e11", "question": "Where are ETags generated?", "expected_files": ["lib/utils.js"], "expected_symbols": ["createETagGenerator", "compileETag"], "expected_keywords": ["etag"]},
+    {"id": "e12", "question": "How does res.redirect work?", "expected_files": ["lib/response.js"], "expected_symbols": ["res.redirect"], "expected_keywords": ["Location"]},
+    {"id": "e13", "question": "Where is res.sendFile implemented?", "expected_files": ["lib/response.js"], "expected_symbols": ["res.sendFile"], "expected_keywords": ["sendFile"]},
+    {"id": "e14", "question": "What does app.param do?", "expected_files": ["lib/application.js"], "expected_symbols": ["app.param"], "expected_keywords": ["param"]},
+    {"id": "e15", "question": "How does req.ip determine the client IP address?", "expected_files": ["lib/request.js"], "expected_symbols": ["ip"], "expected_keywords": ["trust"]},
+    {"id": "e16", "question": "How does the authentication example check the user's password?", "expected_files": ["examples/auth/index.js"], "expected_symbols": ["authenticate"], "expected_keywords": ["authenticate"]},
+    {"id": "e17", "question": "How does the route middleware example load a user before the handler?", "expected_files": ["examples/route-middleware/index.js"], "expected_symbols": ["loadUser"], "expected_keywords": ["loadUser"]},
+    {"id": "e18", "question": "How are cookie sessions used in the example?", "expected_files": ["examples/cookie-sessions/index.js"], "expected_symbols": [], "expected_keywords": ["session"]},
+    {"id": "e19", "question": "How does the static files example serve assets?", "expected_files": ["examples/static-files/index.js"], "expected_symbols": [], "expected_keywords": ["static"]},
+    {"id": "e20", "question": "How does res.format respond based on the Accept header?", "expected_files": ["lib/response.js"], "expected_symbols": ["res.format"], "expected_keywords": ["format"]},
+    {"id": "e21", "question": "What happens when a handler throws an error and nothing handles it?", "expected_files": ["lib/application.js"], "expected_symbols": ["app.handle"], "expected_keywords": ["finalhandler"]},
+    {"id": "e22", "question": "How does res.download set the attachment filename?", "expected_files": ["lib/response.js"], "expected_symbols": ["res.download"], "expected_keywords": ["Content-Disposition"]}
+  ]
+}

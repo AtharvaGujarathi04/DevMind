@@ -5,6 +5,7 @@ Every result carries its per-signal ranks/scores so ranking decisions are inspec
 """
 
 import logging
+import math
 import re
 import time
 import uuid
@@ -113,14 +114,40 @@ async def _vector_candidates(
     return [(r[0], float(r[1])) for r in rows]
 
 
-async def _keyword_candidates(
-    session: AsyncSession, repo_id: uuid.UUID, tsq: str, n: int, language, path_prefix
-) -> list[tuple[uuid.UUID, float]]:
-    params: dict[str, Any] = {"r": repo_id, "q": tsq, "n": n}
+async def _keyword_candidates(session: AsyncSession, repo_id: uuid.UUID, terms: list[str], n: int, language, path_prefix) -> list[tuple[uuid.UUID, float]]:
+    """BM25-style keyword retrieval over the Postgres full-text index.
+
+    Per-term document frequencies are measured on this repository, so ubiquitous terms (e.g. the project name) get
+    ~zero weight; score = sum(idf(term) * [chunk matches term]) with a mild length normalisation.
+    """
+    if not terms:
+        return []
+    params: dict[str, Any] = {"r": repo_id}
+    df_cols = ", ".join(f"count(*) FILTER (WHERE tsv @@ to_tsquery('simple', :t{i})) AS d{i}" for i in range(len(terms)))
+    for i, t in enumerate(terms):
+        params[f"t{i}"] = t
+    row = (await session.execute(text(f"SELECT count(*) AS n, {df_cols} FROM code_chunks WHERE repository_id = :r"), params)).one()
+    total = max(1, row[0])
+    weighted: list[tuple[int, float]] = []
+    for i in range(len(terms)):
+        df = row[i + 1]
+        if df == 0:
+            continue
+        idf = math.log(1 + (total - df + 0.5) / (df + 0.5))
+        if df / total > 0.5 and len(terms) > 1:
+            idf *= 0.1  # near-ubiquitous term: almost no discriminative power
+        weighted.append((i, idf))
+    if not weighted:
+        return []
+    score_expr = " + ".join(f"CAST(:w{i} AS float8) * (c.tsv @@ to_tsquery('simple', :t{i}))::int" for i, _ in weighted)
+    for i, w in weighted:
+        params[f"w{i}"] = w
+    params["any"] = " | ".join(terms[i] for i, _ in weighted)
+    params["n"] = n
     flt = _filters(language, path_prefix, params)
     sql = f"""
-        SELECT c.id, ts_rank_cd(c.tsv, q.query, 32) AS score FROM code_chunks c, to_tsquery('simple', :q) AS q(query)
-        WHERE c.repository_id = :r AND c.tsv @@ q.query {flt} ORDER BY score DESC LIMIT :n"""
+        SELECT c.id, ({score_expr}) / (1 + 0.25 * ln(1 + char_length(c.content) / 500.0)) AS score FROM code_chunks c
+        WHERE c.repository_id = :r AND c.tsv @@ to_tsquery('simple', :any) {flt} ORDER BY score DESC LIMIT :n"""
     rows = (await session.execute(text(sql), params)).all()
     return [(r[0], float(r[1])) for r in rows]
 
@@ -268,8 +295,8 @@ async def hybrid_search(
         timings["vector"] = (time.perf_counter() - t1) * 1000
     if mode in {"hybrid", "keyword"}:
         t1 = time.perf_counter()
-        if q.tsquery:
-            kw = await _keyword_candidates(session, repo_id, q.tsquery, n, language, path_prefix)
+        if q.tsquery_terms:
+            kw = await _keyword_candidates(session, repo_id, q.tsquery_terms, n, language, path_prefix)
         timings["keyword"] = (time.perf_counter() - t1) * 1000
     if mode in {"hybrid", "keyword"}:
         ex = await _exact_candidates(session, repo_id, q, 20, language, path_prefix)

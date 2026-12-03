@@ -88,7 +88,8 @@ class ProcessedQuery:
     rewritten: bool = False
 
     @property
-    def tsquery(self) -> str | None:
+    def tsquery_terms(self) -> list[str]:
+        """Individual tsquery terms (prefix terms for natural-language words, exact for identifiers)."""
         terms: list[str] = []
         for kw in self.keywords + self.context_terms + self.expansions:
             s = stem(kw)
@@ -98,7 +99,11 @@ class ProcessedQuery:
             low = ident.lower()
             if re.fullmatch(r"[a-z0-9_]{3,}", low):
                 terms.append(low)
-        terms = list(dict.fromkeys(terms))[:24]
+        return list(dict.fromkeys(terms))[:16]
+
+    @property
+    def tsquery(self) -> str | None:
+        terms = self.tsquery_terms
         return " | ".join(terms) if terms else None
 
 
