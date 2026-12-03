@@ -15,3 +15,6 @@ dist/
 frontend/test-results/
 frontend/playwright-report/
 eval-results.local/
+frontend/public/monaco/
+frontend/tsconfig.tsbuildinfo
+frontend/next-env.d.ts

@@ -1,0 +1,60 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --background: 228 14% 6%;
+    --foreground: 220 14% 92%;
+    --surface: 228 13% 8.5%;
+    --surface-2: 228 12% 11.5%;
+    --border: 228 11% 16%;
+    --input: 228 11% 19%;
+    --ring: 235 70% 68%;
+    --muted-foreground: 220 8% 60%;
+    --primary: 236 72% 68%;
+    --primary-foreground: 0 0% 100%;
+    --destructive: 0 65% 55%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 52% 46%;
+    --warning: 38 88% 56%;
+  }
+  * { @apply border-border; }
+  html { @apply bg-background text-foreground antialiased; }
+  body { @apply min-h-screen bg-background font-sans text-[14px] leading-relaxed; font-feature-settings: "cv11", "ss01"; }
+  ::selection { background: hsl(var(--primary) / 0.35); }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 8px; border: 2px solid hsl(var(--background)); }
+  ::-webkit-scrollbar-thumb:hover { background: hsl(var(--input)); }
+  :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; border-radius: 4px; }
+}
+
+/* highlight.js theme (restrained, dark) */
+.hljs { color: #d6d9de; }
+.hljs-comment, .hljs-quote { color: #6b7280; font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type { color: #b794f6; }
+.hljs-string, .hljs-regexp, .hljs-addition { color: #8bd5a8; }
+.hljs-number, .hljs-symbol, .hljs-bullet { color: #f0a97a; }
+.hljs-title, .hljs-section, .hljs-function .hljs-title { color: #7cb7ff; }
+.hljs-built_in, .hljs-attr, .hljs-attribute { color: #e6c07b; }
+.hljs-variable, .hljs-template-variable, .hljs-name { color: #e88b8b; }
+.hljs-deletion { color: #e88b8b; }
+.hljs-meta { color: #8b919a; }
+
+.prose-dm { @apply text-[14px] leading-7 text-foreground/90; }
+.prose-dm p { @apply my-3; }
+.prose-dm h1, .prose-dm h2, .prose-dm h3 { @apply mt-5 mb-2 font-semibold text-foreground; }
+.prose-dm h1 { @apply text-lg; } .prose-dm h2 { @apply text-base; } .prose-dm h3 { @apply text-sm; }
+.prose-dm ul { @apply my-3 list-disc pl-5 space-y-1; }
+.prose-dm ol { @apply my-3 list-decimal pl-5 space-y-1; }
+.prose-dm a { @apply text-primary underline underline-offset-2; }
+.prose-dm blockquote { @apply my-3 border-l-2 border-warning/60 bg-warning/5 pl-3 pr-2 py-1 text-muted-foreground; }
+.prose-dm :not(pre) > code { @apply rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[12.5px] text-foreground; }
+.prose-dm pre { @apply my-3 overflow-x-auto rounded-lg border bg-[hsl(228_14%_5%)] p-3 font-mono text-[12.5px] leading-6; }
+.prose-dm table { @apply my-3 w-full text-left text-[13px]; }
+.prose-dm th, .prose-dm td { @apply border-b px-2 py-1.5; }
+
+/* Monaco line highlight for cited / selected ranges */
+.dm-line-highlight { background: hsl(var(--primary) / 0.16); }
+.dm-line-highlight-gutter { background: hsl(var(--primary)); width: 3px !important; margin-left: 3px; }

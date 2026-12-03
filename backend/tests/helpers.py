@@ -22,14 +22,17 @@ def mock_github_repo(
     truncated: bool = False,
     raw_status: int = 200,
     blob_fallback: bool = True,
+    description: str = "demo repo",
+    language: str = "Python",
+    stars: int = 7,
 ) -> None:
     router.get(f"{API}/repos/{owner}/{name}").respond(
         json={
             "full_name": f"{owner}/{name}",
-            "description": "demo repo",
+            "description": description,
             "default_branch": branch,
-            "language": "Python",
-            "stargazers_count": 7,
+            "language": language,
+            "stargazers_count": stars,
             "size": 12,
         }
     )
