@@ -72,3 +72,24 @@ test("unauthenticated users are redirected away from protected pages", async ({ 
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/login/);
 });
+
+test("on narrow screens a citation opens the source in a dialog", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.goto("/signup");
+  await page.getByLabel(/name/i).fill("Narrow User");
+  await page.getByLabel(/email/i).fill(`narrow-${Date.now()}@example.com`);
+  await page.getByLabel(/password/i).fill("correct-horse-battery");
+  await page.getByRole("button", { name: /create account/i }).click();
+  await expect(page).toHaveURL(/\/dashboard/);
+  await page.goto("/repositories");
+  await page.getByLabel("GitHub repository URL").fill("acme/shopdemo");
+  await page.getByRole("button", { name: "Connect" }).click();
+  await expect(page.getByText(/files · \d+ symbols/)).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("link", { name: "Chat" }).click();
+  await page.getByLabel("Your question").fill("How are JWT tokens created?");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await page.getByTestId("assistant-message").first().getByRole("button", { name: /^Source S1/ }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/lines \d+–\d+/)).toBeVisible();
+  await expect(dialog.getByTestId("code-viewer").locator(".monaco-editor")).toBeVisible({ timeout: 30_000 });
+});

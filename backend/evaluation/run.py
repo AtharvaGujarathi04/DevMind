@@ -55,7 +55,15 @@ async def _index(path: Path, name: str):
         user = User(email=f"eval-{uuid.uuid4().hex[:8]}@devmind.local", password_hash="x", display_name="eval")
         s.add(user)
         await s.flush()
-        repo = Repository(owner_id=user.id, source="local", gh_owner="eval", name=name, full_name=f"eval/{name}", url=f"local://{name}", status="pending")
+        repo = Repository(
+            owner_id=user.id,
+            source="local",
+            gh_owner="eval",
+            name=name,
+            full_name=f"eval/{name}",
+            url=f"local://{name}",
+            status="pending",
+        )
         s.add(repo)
         await s.flush()
         job = IndexingJob(repository_id=repo.id)
@@ -89,18 +97,35 @@ async def eval_retrieval(repo_id, questions, provider) -> dict:
             for q in questions:
                 expected = set(q["expected_files"])
                 t0 = time.perf_counter()
-                res = await hybrid_search(s, repo_id, preprocess_query(q["question"], expand=expand), provider, top_k=max(KS), mode=mode, do_rerank=rerank, total_chunks=repo.chunk_count)
+                res = await hybrid_search(
+                    s,
+                    repo_id,
+                    preprocess_query(q["question"], expand=expand),
+                    provider,
+                    top_k=max(KS),
+                    mode=mode,
+                    do_rerank=rerank,
+                    total_chunks=repo.chunk_count,
+                )
                 latencies.append((time.perf_counter() - t0) * 1000)
                 files = [c.file_path for c in res.chunks]
                 syms = [c.symbol_name for c in res.chunks]
-                row = {"id": q["id"], "rr": reciprocal_rank(files, expected), "top": [f"{c.file_path}:{c.start_line}-{c.end_line}" for c in res.chunks[:3]]}
+                row = {
+                    "id": q["id"],
+                    "rr": reciprocal_rank(files, expected),
+                    "top": [f"{c.file_path}:{c.start_line}-{c.end_line}" for c in res.chunks[:3]],
+                }
                 for k in KS:
                     row[f"recall@{k}"] = recall_at_k(files, expected, k)
                     row[f"hit@{k}"] = hit_at_k(files, expected, k)
                     row[f"precision@{k}"] = precision_at_k(files, expected, k)
                     row[f"symbol_hit@{k}"] = symbol_hit_at_k(syms, set(q.get("expected_symbols", [])), k)
                 rows.append(row)
-            summary = {"MRR": mean([r["rr"] for r in rows]), "latency_ms_p50": percentile(latencies, 0.5), "latency_ms_p95": percentile(latencies, 0.95)}
+            summary = {
+                "MRR": mean([r["rr"] for r in rows]),
+                "latency_ms_p50": percentile(latencies, 0.5),
+                "latency_ms_p95": percentile(latencies, 0.95),
+            }
             for k in KS:
                 for m in ("recall", "hit", "precision", "symbol_hit"):
                     summary[f"{m}@{k}"] = mean([r[f"{m}@{k}"] for r in rows])
@@ -122,8 +147,19 @@ async def eval_e2e(repo_id, questions, provider) -> dict:
     checked = unsupported = cites = cites_accurate = cites_relevant = 0
     async with get_sessionmaker()() as s:
         repo = await s.get(Repository, repo_id)
-        files = {f.path: f for f in (await s.scalars(select(RepositoryFile).where(RepositoryFile.repository_id == repo_id, RepositoryFile.status == "indexed"))).all()}
-        chunks = {str(c.id): c for c in (await s.scalars(select(CodeChunk).where(CodeChunk.repository_id == repo_id))).all()}
+        files = {
+            f.path: f
+            for f in (
+                await s.scalars(
+                    select(RepositoryFile).where(
+                        RepositoryFile.repository_id == repo_id, RepositoryFile.status == "indexed"
+                    )
+                )
+            ).all()
+        }
+        chunks = {
+            str(c.id): c for c in (await s.scalars(select(CodeChunk).where(CodeChunk.repository_id == repo_id))).all()
+        }
         for q in questions:
             t0 = time.perf_counter()
             final = None
@@ -133,19 +169,33 @@ async def eval_e2e(repo_id, questions, provider) -> dict:
             assert final
             lat.append((time.perf_counter() - t0) * 1000)
             expected = set(q["expected_files"])
-            row = {"id": q["id"], "citations": len(final["citations"]), "confidence": final["confidence"], "warnings": len(final["warnings"])}
+            row = {
+                "id": q["id"],
+                "citations": len(final["citations"]),
+                "confidence": final["confidence"],
+                "warnings": len(final["warnings"]),
+            }
             for c in final["citations"]:
                 cites += 1
                 f = files.get(c["file_path"])
                 ch = chunks.get(c["chunk_id"])
                 lines = (f.content or "").split("\n") if f else []
-                ok = bool(f and ch and c["commit_sha"] == repo.head_sha and 1 <= c["start_line"] <= c["end_line"] <= len(lines) and ch.content.split("\n")[: c["end_line"] - c["start_line"] + 1] == lines[c["start_line"] - 1 : c["end_line"]])
+                ok = bool(
+                    f
+                    and ch
+                    and c["commit_sha"] == repo.head_sha
+                    and 1 <= c["start_line"] <= c["end_line"] <= len(lines)
+                    and ch.content.split("\n")[: c["end_line"] - c["start_line"] + 1]
+                    == lines[c["start_line"] - 1 : c["end_line"]]
+                )
                 cites_accurate += ok
                 cites_relevant += c["file_path"] in expected
             checked += final["validation"]["checked"]
             unsupported += final["validation"]["unsupported"]
             if llm.client is not None and q.get("expected_keywords"):
-                row["keyword_coverage"] = mean([1.0 if kw.lower() in final["answer"].lower() else 0.0 for kw in q["expected_keywords"]])
+                row["keyword_coverage"] = mean(
+                    [1.0 if kw.lower() in final["answer"].lower() else 0.0 for kw in q["expected_keywords"]]
+                )
             rows.append(row)
     if llm.client is not None:
         await llm.client.aclose()
@@ -156,34 +206,52 @@ async def eval_e2e(repo_id, questions, provider) -> dict:
         "citation_relevance": cites_relevant / cites if cites else None,
         "citations_total": cites,
         "unsupported_claim_rate": (unsupported / checked if checked else 0.0) if llm.client else None,
-        "answer_keyword_coverage": mean([r["keyword_coverage"] for r in rows if "keyword_coverage" in r]) if llm.client else None,
+        "answer_keyword_coverage": mean([r["keyword_coverage"] for r in rows if "keyword_coverage" in r])
+        if llm.client
+        else None,
         "latency_ms_p50": percentile(lat, 0.5),
         "latency_ms_p95": percentile(lat, 0.95),
         "per_question": rows,
-        "notes": None if llm.client else "Answer correctness and unsupported-claim rate are NOT measured: they require an LLM (set LLM_PROVIDER + LLM_API_KEY).",
+        "notes": None
+        if llm.client
+        else "Answer correctness and unsupported-claim rate are NOT measured: they require an LLM (set LLM_PROVIDER + LLM_API_KEY).",
     }
 
 
 def render_markdown(result: dict) -> str:
     r = result["retrieval"]
-    lines = [f"### {result['dataset']} - {result['questions']} questions, {result['index']['files']} files, {result['index']['chunks']} chunks", ""]
+    lines = [
+        f"### {result['dataset']} - {result['questions']} questions, {result['index']['files']} files, {result['index']['chunks']} chunks",
+        "",
+    ]
     head = "| Configuration | Recall@1 | Recall@3 | Recall@5 | Recall@8 | MRR | Precision@5 | Symbol hit@5 | p50 ms | p95 ms |"
     lines += [head, "|" + "---|" * 10]
     for name, v in r.items():
         s = v["summary"]
-        lines.append(f"| {name} | {s['recall@1']:.2f} | {s['recall@3']:.2f} | {s['recall@5']:.2f} | {s['recall@8']:.2f} | {s['MRR']:.2f} | {s['precision@5']:.2f} | {s['symbol_hit@5']:.2f} | {s['latency_ms_p50']:.0f} | {s['latency_ms_p95']:.0f} |")
+        lines.append(
+            f"| {name} | {s['recall@1']:.2f} | {s['recall@3']:.2f} | {s['recall@5']:.2f} | {s['recall@8']:.2f} | {s['MRR']:.2f} | {s['precision@5']:.2f} | {s['symbol_hit@5']:.2f} | {s['latency_ms_p50']:.0f} | {s['latency_ms_p95']:.0f} |"
+        )
     e = result.get("e2e")
     if e:
         f = lambda x: "not measured" if x is None else f"{x:.2f}"  # noqa: E731
-        lines += ["", f"End-to-end ({e['mode']}): citation accuracy {f(e['citation_accuracy'])} ({e['citations_total']} citations), citation relevance {f(e['citation_relevance'])}, unsupported-claim rate {f(e['unsupported_claim_rate'])}, answer keyword coverage {f(e['answer_keyword_coverage'])}, latency p50/p95 {e['latency_ms_p50']:.0f}/{e['latency_ms_p95']:.0f} ms."]
+        lines += [
+            "",
+            f"End-to-end ({e['mode']}): citation accuracy {f(e['citation_accuracy'])} ({e['citations_total']} citations), citation relevance {f(e['citation_relevance'])}, unsupported-claim rate {f(e['unsupported_claim_rate'])}, answer keyword coverage {f(e['answer_keyword_coverage'])}, latency p50/p95 {e['latency_ms_p50']:.0f}/{e['latency_ms_p95']:.0f} ms.",
+        ]
     return "\n".join(lines)
 
 
 async def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dataset", required=True, choices=[p.stem for p in DATASETS.glob("*.json")])
-    ap.add_argument("--path", type=Path, help="checkout of the repository (default: the bundled fixture for sample_repo)")
-    ap.add_argument("--e2e", action="store_true", help="also run the full RAG pipeline (uses the configured LLM, else extractive mode)")
+    ap.add_argument(
+        "--path", type=Path, help="checkout of the repository (default: the bundled fixture for sample_repo)"
+    )
+    ap.add_argument(
+        "--e2e",
+        action="store_true",
+        help="also run the full RAG pipeline (uses the configured LLM, else extractive mode)",
+    )
     ap.add_argument("--out", type=Path, default=Path(__file__).parent / "results")
     args = ap.parse_args()
 
@@ -206,7 +274,14 @@ async def main() -> int:
             if repo.status != "ready":
                 print(f"indexing failed: {repo.status_message}", file=sys.stderr)
                 return 1
-            index_info = {"files": repo.indexed_file_count, "symbols": repo.symbol_count, "chunks": repo.chunk_count, "seconds": round(index_s, 2), "skipped": repo.skip_summary, "commit": repo.head_sha}
+            index_info = {
+                "files": repo.indexed_file_count,
+                "symbols": repo.symbol_count,
+                "chunks": repo.chunk_count,
+                "seconds": round(index_s, 2),
+                "skipped": repo.skip_summary,
+                "commit": repo.head_sha,
+            }
         result = {
             "dataset": args.dataset, "questions": len(ds["questions"]), "index": index_info,
             "embedding": provider.describe(), "environment": {"python": platform.python_version(), "platform": platform.platform(), "date": datetime.now(UTC).isoformat()},

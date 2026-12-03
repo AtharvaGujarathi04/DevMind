@@ -497,6 +497,24 @@ def enqueue_investigation(inv_id: UUID) -> asyncio.Task:
     return task
 
 
+async def recover_interrupted_investigations() -> int:
+    """Investigations run as in-process tasks, so any still `running` at startup were cut off by a restart.
+    They are not resumed (the issue/LLM context is gone); mark them failed so the UI stops polling and says why."""
+    async with get_sessionmaker()() as session:
+        rows = (await session.scalars(select(Investigation).where(Investigation.status == "running"))).all()
+        for inv in rows:
+            inv.status = "failed"
+            inv.error = "Interrupted by a server restart. Start the investigation again."
+            inv.steps = [
+                {**st, "status": "failed", "detail": "Interrupted by a server restart"}
+                if st["status"] == "running"
+                else st
+                for st in (inv.steps or [])
+            ]
+        await session.commit()
+        return len(rows)
+
+
 async def drain() -> None:
     while _tasks:
         await asyncio.gather(*list(_tasks), return_exceptions=True)

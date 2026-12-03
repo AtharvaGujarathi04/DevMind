@@ -14,6 +14,7 @@ import { SourcePanel } from "@/components/chat/source-panel";
 import { Alert, Skeleton } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 const STARTERS = [
   "Give me an overview of the architecture of this repository.",
@@ -43,6 +44,7 @@ function ChatInner() {
   const [active, setActive] = useState<Citation | null>(null);
   const [revealKey, setRevealKey] = useState(0);
   const [showSource, setShowSource] = useState(true);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -67,7 +69,11 @@ function ChatInner() {
   useEffect(() => { bottomRef.current?.scrollIntoView({ block: "end" }); }, [messages]);
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  const select = useCallback((c: Citation) => { setActive(c); setRevealKey((k) => k + 1); setShowSource(true); }, []);
+  const select = useCallback((c: Citation) => {
+    setActive(c); setRevealKey((k) => k + 1); setShowSource(true);
+    // the side panel only exists from the xl breakpoint up; on narrower screens show the source in a dialog
+    if (typeof window !== "undefined" && window.innerWidth < 1280) setDialogOpen(true);
+  }, []);
 
   async function send(text: string) {
     const content = text.trim();
@@ -175,6 +181,14 @@ function ChatInner() {
       <aside className={`${showSource ? "hidden xl:block" : "hidden"} min-h-0 border-l bg-surface`} aria-label="Source viewer">
         <SourcePanel repoId={repo.id} citation={active} revealKey={revealKey} onClose={() => setActive(null)} />
       </aside>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent wide className="h-[80vh] p-0">
+          <DialogTitle className="sr-only">Cited source</DialogTitle>
+          <DialogDescription className="sr-only">The exact lines of code a citation refers to.</DialogDescription>
+          <SourcePanel repoId={repo.id} citation={active} revealKey={revealKey} onClose={() => setDialogOpen(false)} />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

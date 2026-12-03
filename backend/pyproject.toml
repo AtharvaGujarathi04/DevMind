@@ -22,6 +22,7 @@ ignore = ["B008", "S101", "S311", "E501"]
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S", "B"]
 "evaluation/*" = ["S"]
+"qa/*" = ["S"]
 # f-strings here only splice code-defined fragments (column lists / filter clauses); all values are bound parameters.
 "app/services/retrieval/search.py" = ["S608"]
 

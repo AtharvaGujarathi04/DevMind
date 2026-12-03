@@ -5,7 +5,7 @@
     "files": 153,
     "symbols": 133,
     "chunks": 517,
-    "seconds": 1.94,
+    "seconds": 3.2,
     "skipped": {
       "secret_file": 1,
       "unsupported_type": 62
@@ -21,14 +21,14 @@
   "environment": {
     "python": "3.13.18",
     "platform": "Linux-6.18.44-fc-v1157-x86_64-with-glibc2.39",
-    "date": "2026-12-03T17:46:18.597328+00:00"
+    "date": "2026-12-03T18:12:13.991451+00:00"
   },
   "retrieval": {
     "vector-only": {
       "summary": {
         "MRR": 0.671969696969697,
-        "latency_ms_p50": 4.300832499893659,
-        "latency_ms_p95": 5.024386399668401,
+        "latency_ms_p50": 6.472720999909143,
+        "latency_ms_p95": 9.064207500387056,
         "recall@1": 0.5,
         "hit@1": 0.5,
         "precision@1": 0.5,
@@ -602,8 +602,8 @@
     "keyword-only": {
       "summary": {
         "MRR": 0.6515151515151515,
-        "latency_ms_p50": 13.293955499875665,
-        "latency_ms_p95": 18.447382900149023,
+        "latency_ms_p50": 23.32848999981252,
+        "latency_ms_p95": 29.24558974971205,
         "recall@1": 0.5454545454545454,
         "hit@1": 0.5454545454545454,
         "precision@1": 0.5454545454545454,
@@ -1177,8 +1177,8 @@
     "hybrid (RRF)": {
       "summary": {
         "MRR": 0.7272727272727273,
-        "latency_ms_p50": 18.591120999872146,
-        "latency_ms_p95": 25.83646494988443,
+        "latency_ms_p50": 24.201766999794927,
+        "latency_ms_p95": 30.868181050072963,
         "recall@1": 0.6363636363636364,
         "hit@1": 0.6363636363636364,
         "precision@1": 0.6363636363636364,
@@ -1189,7 +1189,7 @@
         "symbol_hit@3": 0.6,
         "recall@5": 0.8636363636363636,
         "hit@5": 0.8636363636363636,
-        "precision@5": 0.3727272727272728,
+        "precision@5": 0.36363636363636365,
         "symbol_hit@5": 0.8,
         "recall@8": 0.8636363636363636,
         "hit@8": 0.8636363636363636,
@@ -1540,7 +1540,7 @@
           "symbol_hit@3": 1.0,
           "recall@5": 1.0,
           "hit@5": 1.0,
-          "precision@5": 0.8,
+          "precision@5": 0.6,
           "symbol_hit@5": 1.0,
           "recall@8": 1.0,
           "hit@8": 1.0,
@@ -1752,8 +1752,8 @@
     "hybrid + rerank": {
       "summary": {
         "MRR": 0.7564935064935064,
-        "latency_ms_p50": 49.9086009997427,
-        "latency_ms_p95": 60.61236309974447,
+        "latency_ms_p50": 45.81691200019122,
+        "latency_ms_p95": 63.71976564994384,
         "recall@1": 0.6363636363636364,
         "hit@1": 0.6363636363636364,
         "precision@1": 0.6363636363636364,
@@ -2327,8 +2327,8 @@
     "hybrid + rerank + query expansion": {
       "summary": {
         "MRR": 0.7867965367965368,
-        "latency_ms_p50": 48.26911299983294,
-        "latency_ms_p95": 59.91855214995211,
+        "latency_ms_p50": 43.60818850000214,
+        "latency_ms_p95": 52.42027185006464,
         "recall@1": 0.6818181818181818,
         "hit@1": 0.6818181818181818,
         "precision@1": 0.6818181818181818,
@@ -2899,5 +2899,156 @@
         }
       ]
     }
+  },
+  "e2e": {
+    "mode": "extractive (no LLM configured)",
+    "llm": {
+      "provider": "local",
+      "model": null,
+      "configured": false,
+      "source": "none"
+    },
+    "citation_accuracy": 1.0,
+    "citation_relevance": 0.3712121212121212,
+    "citations_total": 132,
+    "unsupported_claim_rate": null,
+    "answer_keyword_coverage": null,
+    "latency_ms_p50": 53.56495249998261,
+    "latency_ms_p95": 65.01721350007301,
+    "per_question": [
+      {
+        "id": "e01",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 0
+      },
+      {
+        "id": "e02",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 0
+      },
+      {
+        "id": "e03",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 1
+      },
+      {
+        "id": "e04",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 1
+      },
+      {
+        "id": "e05",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 0
+      },
+      {
+        "id": "e06",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 1
+      },
+      {
+        "id": "e07",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 0
+      },
+      {
+        "id": "e08",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 0
+      },
+      {
+        "id": "e09",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 0
+      },
+      {
+        "id": "e10",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 0
+      },
+      {
+        "id": "e11",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 0
+      },
+      {
+        "id": "e12",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 0
+      },
+      {
+        "id": "e13",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 0
+      },
+      {
+        "id": "e14",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 0
+      },
+      {
+        "id": "e15",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 0
+      },
+      {
+        "id": "e16",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 0
+      },
+      {
+        "id": "e17",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 0
+      },
+      {
+        "id": "e18",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 0
+      },
+      {
+        "id": "e19",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 0
+      },
+      {
+        "id": "e20",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 0
+      },
+      {
+        "id": "e21",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 0
+      },
+      {
+        "id": "e22",
+        "citations": 6,
+        "confidence": "medium",
+        "warnings": 0
+      }
+    ],
+    "notes": "Answer correctness and unsupported-claim rate are NOT measured: they require an LLM (set LLM_PROVIDER + LLM_API_KEY)."
   }
 }

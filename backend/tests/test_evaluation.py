@@ -30,7 +30,14 @@ async def test_retrieval_quality_regression_on_sample_repo(client, db, fixture_r
     questions = json.loads((DATASETS / "sample_repo.json").read_text())["questions"]
     rrs, recalls = [], []
     for q in questions:
-        res = await hybrid_search(db, repo.id, preprocess_query(q["question"]), get_embedding_provider(), top_k=8, total_chunks=repo.chunk_count)
+        res = await hybrid_search(
+            db,
+            repo.id,
+            preprocess_query(q["question"]),
+            get_embedding_provider(),
+            top_k=8,
+            total_chunks=repo.chunk_count,
+        )
         files = [c.file_path for c in res.chunks]
         rrs.append(reciprocal_rank(files, set(q["expected_files"])))
         recalls.append(recall_at_k(files, set(q["expected_files"]), 5))

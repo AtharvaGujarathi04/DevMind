@@ -114,7 +114,9 @@ async def _vector_candidates(
     return [(r[0], float(r[1])) for r in rows]
 
 
-async def _keyword_candidates(session: AsyncSession, repo_id: uuid.UUID, terms: list[str], n: int, language, path_prefix) -> list[tuple[uuid.UUID, float]]:
+async def _keyword_candidates(
+    session: AsyncSession, repo_id: uuid.UUID, terms: list[str], n: int, language, path_prefix
+) -> list[tuple[uuid.UUID, float]]:
     """BM25-style keyword retrieval over the Postgres full-text index.
 
     Per-term document frequencies are measured on this repository, so ubiquitous terms (e.g. the project name) get
@@ -123,10 +125,16 @@ async def _keyword_candidates(session: AsyncSession, repo_id: uuid.UUID, terms: 
     if not terms:
         return []
     params: dict[str, Any] = {"r": repo_id}
-    df_cols = ", ".join(f"count(*) FILTER (WHERE tsv @@ to_tsquery('simple', :t{i})) AS d{i}" for i in range(len(terms)))
+    df_cols = ", ".join(
+        f"count(*) FILTER (WHERE tsv @@ to_tsquery('simple', :t{i})) AS d{i}" for i in range(len(terms))
+    )
     for i, t in enumerate(terms):
         params[f"t{i}"] = t
-    row = (await session.execute(text(f"SELECT count(*) AS n, {df_cols} FROM code_chunks WHERE repository_id = :r"), params)).one()
+    row = (
+        await session.execute(
+            text(f"SELECT count(*) AS n, {df_cols} FROM code_chunks WHERE repository_id = :r"), params
+        )
+    ).one()
     total = max(1, row[0])
     weighted: list[tuple[int, float]] = []
     for i in range(len(terms)):

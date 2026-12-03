@@ -32,6 +32,13 @@ async def lifespan(_: FastAPI):
         await recover_interrupted_jobs()
     except Exception:  # startup must not fail because recovery failed; surfaced in logs
         logger.exception("Could not recover interrupted indexing jobs")
+    try:
+        from app.services.investigation.pipeline import recover_interrupted_investigations
+
+        if n := await recover_interrupted_investigations():
+            logger.warning("Marked %d interrupted investigation(s) as failed", n)
+    except Exception:
+        logger.exception("Could not recover interrupted investigations")
     yield
     await dispose_engine()
 

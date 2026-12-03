@@ -300,3 +300,44 @@ async def test_pull_request_numbers_are_rejected(client, indexed, gh):
 async def test_issue_listing_excludes_pull_requests(client, indexed, gh):
     r = await client.get(f"/api/v1/repositories/{indexed.id}/issues", headers=await _h(client))
     assert [i["number"] for i in r.json()] == [7]
+
+
+async def test_interrupted_investigations_are_marked_failed_on_startup(client, db, indexed):
+    from sqlalchemy import select
+
+    from app.models import Investigation, User
+
+    user = await db.scalar(select(User))
+    stuck = Investigation(
+        user_id=user.id,
+        repository_id=indexed.id,
+        issue_number=3,
+        issue_url="https://github.com/acme/shopdemo/issues/3",
+        issue_title="stuck",
+        issue_snapshot={},
+        status="running",
+        steps=[
+            {"name": "fetch_issue", "label": "Fetch", "status": "done", "detail": None, "at": "x"},
+            {"name": "retrieve_code", "label": "Retrieve", "status": "running", "detail": None, "at": "x"},
+        ],
+    )
+    done = Investigation(
+        user_id=user.id,
+        repository_id=indexed.id,
+        issue_number=4,
+        issue_url="u",
+        issue_title="ok",
+        issue_snapshot={},
+        status="completed",
+        steps=[],
+    )
+    db.add_all([stuck, done])
+    await db.commit()
+
+    assert await inv_pipeline.recover_interrupted_investigations() == 1
+
+    await db.refresh(stuck)
+    await db.refresh(done)
+    assert stuck.status == "failed" and "restart" in stuck.error
+    assert [s["status"] for s in stuck.steps] == ["done", "failed"]
+    assert done.status == "completed"

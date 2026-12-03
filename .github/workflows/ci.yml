@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: devmind
+          POSTGRES_PASSWORD: devmind
+          POSTGRES_DB: devmind_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U devmind -d devmind_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://devmind:devmind@localhost:5432/devmind_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy app
+      - run: pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+
+  e2e:
+    # Browser flow against the QA harness (GitHub is simulated from local fixtures; no LLM). Not a production configuration.
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: devmind
+          POSTGRES_PASSWORD: devmind
+          POSTGRES_DB: devmind_qa
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U devmind -d devmind_qa"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: pip install -r backend/requirements-dev.txt
+      - run: npm ci
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+        env:
+          BACKEND_URL: http://127.0.0.1:8000
+          NEXT_TELEMETRY_DISABLED: "1"
+      - name: Start QA backend and frontend
+        run: |
+          (cd backend && nohup python -m qa.qa_server --port 8000 > ../qa_backend.log 2>&1 &)
+          (cd frontend && BACKEND_URL=http://127.0.0.1:8000 nohup npx next start -p 3000 > ../qa_frontend.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf localhost:3000/api/v1/health && break; sleep 2; done
+        env:
+          DATABASE_URL: postgresql+asyncpg://devmind:devmind@localhost:5432/devmind_qa
+      - run: npx playwright test --trace off
+        working-directory: frontend
+      - if: failure()
+        run: tail -n 80 qa_backend.log qa_frontend.log
