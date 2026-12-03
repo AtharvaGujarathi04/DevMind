@@ -5,7 +5,7 @@ from sqlalchemy import ForeignKey, Index, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.base import Base, Timestamps, UUIDPK
+from app.db.base import UUIDPK, Base, Timestamps
 
 
 class Conversation(Base, UUIDPK, Timestamps):

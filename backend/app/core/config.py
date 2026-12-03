@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-_INSECURE_DEFAULT_SECRET = "dev-insecure-secret-change-me-please-0123456789"
+_INSECURE_DEFAULT_SECRET = "dev-insecure-secret-change-me-please-0123456789"  # noqa: S105  (dev-only default; rejected in production)
 
 
 class Settings(BaseSettings):

@@ -3,7 +3,6 @@ import pytest
 from app.core.security import hash_password, verify_password
 
 
-
 async def test_register_login_me_flow(client):
     r = await client.post("/api/v1/auth/register", json={"email": "A@Example.com", "password": "correct-horse-battery", "display_name": "Ann"})
     assert r.status_code == 201

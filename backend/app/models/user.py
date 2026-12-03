@@ -4,7 +4,7 @@ from sqlalchemy import ForeignKey, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.base import Base, Timestamps, UUIDPK
+from app.db.base import UUIDPK, Base, Timestamps
 
 
 class User(Base, UUIDPK, Timestamps):

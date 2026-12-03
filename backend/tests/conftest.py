@@ -11,7 +11,6 @@ os.environ["LLM_PROVIDER"] = "local"
 os.environ["GITHUB_TOKEN"] = ""
 os.environ["SECRET_KEY"] = "test-secret-key-test-secret-key-test-secret-key"
 
-import asyncio  # noqa: E402
 import subprocess  # noqa: E402
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -88,4 +87,47 @@ async def other_auth_headers(client):
     return {"Authorization": f"Bearer {data['access_token']}"}
 
 
-del asyncio
+
+
+@pytest.fixture
+def fixture_repo(tmp_path):
+    """Sample repository (with files that must be filtered) materialised in a temp dir."""
+    from evaluation.fixture import materialize
+
+    return materialize(tmp_path / "shopdemo")
+
+
+@pytest.fixture(autouse=True)
+def _reset_worker_source():
+    from app.services.ingestion.worker import set_source_factory
+
+    yield
+    set_source_factory(None)
+
+
+async def make_repo(db, user_email: str = "dev@example.com", full_name: str = "acme/shopdemo"):
+    """Insert a local-source repository + queued job for the given user (creating the user if needed)."""
+    from sqlalchemy import select
+
+    from app.models import IndexingJob, Repository, User
+
+    user = await db.scalar(select(User).where(User.email == user_email))
+    owner, name = full_name.split("/")
+    repo = Repository(owner_id=user.id, source="local", gh_owner=owner, name=name, full_name=full_name, url=f"https://github.com/{full_name}", status="pending")
+    db.add(repo)
+    await db.flush()
+    job = IndexingJob(repository_id=repo.id, status="queued", phase="queued")
+    db.add(job)
+    await db.commit()
+    return repo, job
+
+
+async def index_fixture(db, fixture_repo, **kw):
+    from app.services.ingestion.pipeline import index_repository
+    from app.services.ingestion.source import LocalDirSource
+
+    repo, job = await make_repo(db, **kw)
+    await index_repository(repo.id, job.id, LocalDirSource(fixture_repo))
+    await db.refresh(repo)
+    await db.refresh(job)
+    return repo, job

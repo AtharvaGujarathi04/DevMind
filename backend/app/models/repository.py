@@ -21,7 +21,7 @@ from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.config import get_settings
-from app.db.base import Base, Timestamps, UUIDPK
+from app.db.base import UUIDPK, Base, Timestamps
 
 EMBEDDING_DIM = get_settings().embedding_dimensions
 
