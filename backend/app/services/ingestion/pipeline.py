@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import delete, func, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
@@ -94,7 +94,9 @@ async def _set_job(session: AsyncSession, job: IndexingJob, **fields) -> None:
     await session.commit()
 
 
-async def index_repository(repo_id: UUID, job_id: UUID, source: RepoSource, provider: EmbeddingProvider | None = None) -> None:
+async def index_repository(
+    repo_id: UUID, job_id: UUID, source: RepoSource, provider: EmbeddingProvider | None = None
+) -> None:
     s = get_settings()
     provider = provider or get_embedding_provider()
     async with get_sessionmaker()() as session:
@@ -123,7 +125,14 @@ async def index_repository(repo_id: UUID, job_id: UUID, source: RepoSource, prov
             raise
 
 
-async def _run(session: AsyncSession, repo: Repository, job: IndexingJob, source: RepoSource, provider: EmbeddingProvider, s: Settings) -> None:
+async def _run(
+    session: AsyncSession,
+    repo: Repository,
+    job: IndexingJob,
+    source: RepoSource,
+    provider: EmbeddingProvider,
+    s: Settings,
+) -> None:
     lim = limits_from(s)
     fingerprint = pipeline_fingerprint(s)
     now = datetime.now(UTC)
@@ -158,7 +167,8 @@ async def _run(session: AsyncSession, repo: Repository, job: IndexingJob, source
 
     # repo-level limits: keep highest-priority files, report the rest
     included.sort(key=lambda t: priority(t[0].path, t[1]))
-    kept, total_bytes, limit_hit = [], 0, False
+    kept: list[tuple[TreeEntry, str]] = []
+    total_bytes, limit_hit = 0, False
     for e, lang in included:
         if len(kept) >= s.max_repo_files or total_bytes + e.size > s.max_repo_bytes:
             limit_hit = True
@@ -173,7 +183,10 @@ async def _run(session: AsyncSession, repo: Repository, job: IndexingJob, source
     await _set_job(session, job, phase="indexing")
 
     # ---- 3. reconcile with existing rows
-    existing = {f.path: f for f in (await session.scalars(select(RepositoryFile).where(RepositoryFile.repository_id == repo.id))).all()}
+    existing = {
+        f.path: f
+        for f in (await session.scalars(select(RepositoryFile).where(RepositoryFile.repository_id == repo.id))).all()
+    }
     incomplete_rows = await session.execute(
         text(
             "SELECT DISTINCT c.file_id FROM code_chunks c LEFT JOIN chunk_embeddings e "
@@ -185,14 +198,29 @@ async def _run(session: AsyncSession, repo: Repository, job: IndexingJob, source
 
     keep_paths = {e.path for e, _ in kept}
     # files rejected after download (binary/generated/...) are remembered by blob SHA so re-indexing never re-downloads them
-    prior_content_skips = {p: f for p, f in existing.items() if f.status == "skipped" and f.skip_reason in CONTENT_SKIP_REASONS}
+    prior_content_skips = {
+        p: f for p, f in existing.items() if f.status == "skipped" and f.skip_reason in CONTENT_SKIP_REASONS
+    }
     stale = [f.id for p, f in existing.items() if p not in keep_paths and f.status == "indexed"]
     if stale:
         await session.execute(delete(RepositoryFile).where(RepositoryFile.id.in_(stale)))
     # refresh skipped rows wholesale (cheap, metadata only)
-    await session.execute(delete(RepositoryFile).where(RepositoryFile.repository_id == repo.id, RepositoryFile.status != "indexed"))
-    for e, lang, reason in skipped_rows[:MAX_STORED_SKIPPED]:
-        session.add(RepositoryFile(repository_id=repo.id, path=e.path, language=lang, size_bytes=e.size, blob_sha=e.sha, status="skipped", skip_reason=reason, commit_sha=meta.head_sha))
+    await session.execute(
+        delete(RepositoryFile).where(RepositoryFile.repository_id == repo.id, RepositoryFile.status != "indexed")
+    )
+    for s_entry, s_lang, s_reason in skipped_rows[:MAX_STORED_SKIPPED]:
+        session.add(
+            RepositoryFile(
+                repository_id=repo.id,
+                path=s_entry.path,
+                language=s_lang,
+                size_bytes=s_entry.size,
+                blob_sha=s_entry.sha,
+                status="skipped",
+                skip_reason=s_reason,
+                commit_sha=meta.head_sha,
+            )
+        )
     await session.commit()
     existing = {p: f for p, f in existing.items() if f.status == "indexed" and p in keep_paths}
 
@@ -204,8 +232,25 @@ async def _run(session: AsyncSession, repo: Repository, job: IndexingJob, source
         prior = prior_content_skips.get(e.path)
         if prior is not None and prior.blob_sha == e.sha:
             content_skips[prior.skip_reason or "binary_file"] += 1
-            session.add(RepositoryFile(repository_id=repo.id, path=e.path, language=lang, size_bytes=e.size, blob_sha=e.sha, status="skipped", skip_reason=prior.skip_reason, commit_sha=meta.head_sha))
-        elif row and row.status == "indexed" and row.blob_sha == e.sha and row.pipeline_version == fingerprint and row.id not in incomplete_ids:
+            session.add(
+                RepositoryFile(
+                    repository_id=repo.id,
+                    path=e.path,
+                    language=lang,
+                    size_bytes=e.size,
+                    blob_sha=e.sha,
+                    status="skipped",
+                    skip_reason=prior.skip_reason,
+                    commit_sha=meta.head_sha,
+                )
+            )
+        elif (
+            row
+            and row.status == "indexed"
+            and row.blob_sha == e.sha
+            and row.pipeline_version == fingerprint
+            and row.id not in incomplete_ids
+        ):
             unchanged += 1
         else:
             todo.append((e, lang))
@@ -236,16 +281,20 @@ async def _run(session: AsyncSession, repo: Repository, job: IndexingJob, source
             if isinstance(blob, Exception):
                 failed_files.append({"path": e.path, "error": f"{type(blob).__name__}: {blob}"[:200]})
                 continue
-            text_, reason = classify_content(blob)
-            if reason or text_ is None:
-                content_skips[reason or "binary_file"] += 1
-                await _upsert_skipped(session, repo.id, existing.get(e.path), e, lang, reason or "binary_file", meta.head_sha)
+            text_, c_reason = classify_content(blob)
+            if c_reason or text_ is None:
+                content_skips[c_reason or "binary_file"] += 1
+                await _upsert_skipped(
+                    session, repo.id, existing.get(e.path), e, lang, c_reason or "binary_file", meta.head_sha
+                )
                 continue
             clean, n_red = redact_secrets(text_)
             pf = await asyncio.to_thread(process_file, e, lang, clean, lim)
             pf.redactions = n_red
             processed.append(pf)
-        emb_new, emb_reused = await _persist_batch(session, repo, processed, existing, provider, s, meta.head_sha, fingerprint)
+        emb_new, emb_reused = await _persist_batch(
+            session, repo, processed, existing, provider, s, meta.head_sha, fingerprint
+        )
         chunks_embedded += emb_new
         chunks_reused += emb_reused
         job.files_done = unchanged + min(len(todo), i + len(batch)) - len(failed_files)
@@ -258,21 +307,51 @@ async def _run(session: AsyncSession, repo: Repository, job: IndexingJob, source
 
     # ---- 5. finalize
     await _set_job(session, job, phase="finalizing")
-    await session.execute(update(RepositoryFile).where(RepositoryFile.repository_id == repo.id, RepositoryFile.status == "indexed").values(commit_sha=meta.head_sha))
+    await session.execute(
+        update(RepositoryFile)
+        .where(RepositoryFile.repository_id == repo.id, RepositoryFile.status == "indexed")
+        .values(commit_sha=meta.head_sha)
+    )
     await session.execute(update(CodeChunk).where(CodeChunk.repository_id == repo.id).values(commit_sha=meta.head_sha))
 
-    files_n = await session.scalar(select(func.count()).select_from(RepositoryFile).where(RepositoryFile.repository_id == repo.id, RepositoryFile.status == "indexed"))
-    sym_n = await session.scalar(select(func.count()).select_from(CodeSymbol).where(CodeSymbol.repository_id == repo.id))
-    chunk_n = await session.scalar(select(func.count()).select_from(CodeChunk).where(CodeChunk.repository_id == repo.id))
-    bytes_n = await session.scalar(select(func.coalesce(func.sum(RepositoryFile.size_bytes), 0)).where(RepositoryFile.repository_id == repo.id, RepositoryFile.status == "indexed"))
-    lang_rows = (await session.execute(text(
-        "SELECT f.language, count(DISTINCT f.id), COALESCE(sum(f.line_count), 0) FROM repository_files f "
-        "WHERE f.repository_id = :r AND f.status = 'indexed' GROUP BY f.language"), {"r": repo.id})).all()
-    sym_rows = dict((await session.execute(text(
+    files_n = await session.scalar(
+        select(func.count())
+        .select_from(RepositoryFile)
+        .where(RepositoryFile.repository_id == repo.id, RepositoryFile.status == "indexed")
+    )
+    sym_n = await session.scalar(
+        select(func.count()).select_from(CodeSymbol).where(CodeSymbol.repository_id == repo.id)
+    )
+    chunk_n = await session.scalar(
+        select(func.count()).select_from(CodeChunk).where(CodeChunk.repository_id == repo.id)
+    )
+    bytes_n = await session.scalar(
+        select(func.coalesce(func.sum(RepositoryFile.size_bytes), 0)).where(
+            RepositoryFile.repository_id == repo.id, RepositoryFile.status == "indexed"
+        )
+    )
+    lang_rows = (
+        await session.execute(
+            text(
+                "SELECT f.language, count(DISTINCT f.id), COALESCE(sum(f.line_count), 0) FROM repository_files f "
+                "WHERE f.repository_id = :r AND f.status = 'indexed' GROUP BY f.language"
+            ),
+            {"r": repo.id},
+        )
+    ).all()
+    sym_rows: dict[str | None, int] = dict((await session.execute(text(
         "SELECT f.language, count(*) FROM code_symbols s JOIN repository_files f ON f.id = s.file_id "
         "WHERE s.repository_id = :r GROUP BY f.language"), {"r": repo.id})).all())  # fmt: skip
-    repo.language_stats = {lang or "other": {"files": n, "lines": int(lines), "symbols": int(sym_rows.get(lang, 0))} for lang, n, lines in lang_rows}
-    repo.indexed_file_count, repo.symbol_count, repo.chunk_count, repo.indexed_bytes = files_n or 0, sym_n or 0, chunk_n or 0, int(bytes_n or 0)
+    repo.language_stats = {
+        lang or "other": {"files": n, "lines": int(lines), "symbols": int(sym_rows.get(lang, 0))}
+        for lang, n, lines in lang_rows
+    }
+    repo.indexed_file_count, repo.symbol_count, repo.chunk_count, repo.indexed_bytes = (
+        files_n or 0,
+        sym_n or 0,
+        chunk_n or 0,
+        int(bytes_n or 0),
+    )
     repo.skipped_file_count = sum(skipped.values())
     repo.skip_summary = dict(skipped)
     repo.is_truncated = bool(truncated or failed_files)
@@ -282,16 +361,24 @@ async def _run(session: AsyncSession, repo: Repository, job: IndexingJob, source
     if tree.truncated:
         warnings.append("GitHub truncated the repository tree listing; some files were not visible to DevMind.")
     if limit_hit:
-        warnings.append(f"Repository exceeds configured limits (MAX_REPO_FILES={s.max_repo_files}, MAX_REPO_BYTES={s.max_repo_bytes}); {skipped['repo_limit']} lower-priority files were not indexed.")
+        warnings.append(
+            f"Repository exceeds configured limits (MAX_REPO_FILES={s.max_repo_files}, MAX_REPO_BYTES={s.max_repo_bytes}); {skipped['repo_limit']} lower-priority files were not indexed."
+        )
     if failed_files:
         warnings.append(f"{len(failed_files)} files could not be downloaded and are not indexed.")
     if not provider.semantic:
         warnings.append(f"Embedding provider '{provider.name}' is lexical (dev mode), not a semantic model.")
 
     if (files_n or 0) == 0:
-        repo.status, repo.status_message = "failed", "No supported source files were indexed (all files were filtered, too large or failed)."
+        repo.status, repo.status_message = (
+            "failed",
+            "No supported source files were indexed (all files were filtered, too large or failed).",
+        )
     elif todo and len(failed_files) > len(todo) / 2:
-        repo.status, repo.status_message = "failed", f"Most file downloads failed ({len(failed_files)}/{len(todo)}). Re-index later."
+        repo.status, repo.status_message = (
+            "failed",
+            f"Most file downloads failed ({len(failed_files)}/{len(todo)}). Re-index later.",
+        )
     else:
         repo.status = "ready"
         repo.status_message = " ".join(warnings) or None
@@ -308,17 +395,49 @@ async def _run(session: AsyncSession, repo: Repository, job: IndexingJob, source
         "truncated": repo.is_truncated,
         "unchanged_files": unchanged,
         "processed_files": len(todo) - len(failed_files),
-        "limits": {"max_file_bytes": s.max_file_bytes, "max_repo_files": s.max_repo_files, "max_repo_bytes": s.max_repo_bytes},
+        "limits": {
+            "max_file_bytes": s.max_file_bytes,
+            "max_repo_files": s.max_repo_files,
+            "max_repo_bytes": s.max_repo_bytes,
+        },
         "embedding": provider.describe(),
     }
     await session.commit()
-    logger.info("Indexed %s: %d files, %d symbols, %d chunks (%d embedded, %d reused, %d unchanged files)", repo.full_name, files_n, sym_n, chunk_n, chunks_embedded, chunks_reused, unchanged)
+    logger.info(
+        "Indexed %s: %d files, %d symbols, %d chunks (%d embedded, %d reused, %d unchanged files)",
+        repo.full_name,
+        files_n,
+        sym_n,
+        chunk_n,
+        chunks_embedded,
+        chunks_reused,
+        unchanged,
+    )
 
 
-async def _upsert_skipped(session: AsyncSession, repo_id: UUID, row: RepositoryFile | None, e: TreeEntry, lang: str | None, reason: str, sha: str) -> None:
+async def _upsert_skipped(
+    session: AsyncSession,
+    repo_id: UUID,
+    row: RepositoryFile | None,
+    e: TreeEntry,
+    lang: str | None,
+    reason: str,
+    sha: str,
+) -> None:
     if row is not None:
         await session.execute(delete(RepositoryFile).where(RepositoryFile.id == row.id))
-    session.add(RepositoryFile(repository_id=repo_id, path=e.path, language=lang, size_bytes=e.size, blob_sha=e.sha, status="skipped", skip_reason=reason, commit_sha=sha))
+    session.add(
+        RepositoryFile(
+            repository_id=repo_id,
+            path=e.path,
+            language=lang,
+            size_bytes=e.size,
+            blob_sha=e.sha,
+            status="skipped",
+            skip_reason=reason,
+            commit_sha=sha,
+        )
+    )
     await session.flush()
 
 
@@ -339,7 +458,14 @@ async def _persist_batch(
     inputs: list[tuple[ProcessedFile, ChunkSpec, str, str]] = []
     for pf in processed:
         for spec in pf.chunks:
-            etext = embedding_text(language=pf.language, kind=spec.symbol_kind, qualified_name=spec.qualified_name, path=pf.entry.path, docstring=spec.docstring, content=spec.content)
+            etext = embedding_text(
+                language=pf.language,
+                kind=spec.symbol_kind,
+                qualified_name=spec.qualified_name,
+                path=pf.entry.path,
+                docstring=spec.docstring,
+                content=spec.content,
+            )
             inputs.append((pf, spec, etext, sha256(f"{provider.model}\n{etext}")))
 
     # reuse existing vectors (old rows are still present until replaced below)
@@ -416,9 +542,16 @@ async def _persist_batch(
     await session.flush()
     if chunk_objs:
         await session.execute(
-            ChunkEmbedding.__table__.insert(),
+            insert(ChunkEmbedding),
             [
-                {"chunk_id": c.id, "repository_id": repo.id, "embedding": all_vecs[h], "model": provider.model, "dimensions": provider.dimensions, "input_hash": h}
+                {
+                    "chunk_id": c.id,
+                    "repository_id": repo.id,
+                    "embedding": all_vecs[h],
+                    "model": provider.model,
+                    "dimensions": provider.dimensions,
+                    "input_hash": h,
+                }
                 for c, h in chunk_objs
             ],
         )

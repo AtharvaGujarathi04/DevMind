@@ -34,7 +34,18 @@ GENERATED_NAMES = {
     "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "pipfile.lock", "cargo.lock", "go.sum", "composer.lock",
     "gemfile.lock", "uv.lock", "bun.lockb", "npm-shrinkwrap.json",
 }  # fmt: skip
-GENERATED_SUFFIXES = (".min.js", ".min.css", ".map", ".d.ts", ".pb.go", "_pb2.py", "_pb2_grpc.py", ".generated.ts", ".g.dart", ".snap")
+GENERATED_SUFFIXES = (
+    ".min.js",
+    ".min.css",
+    ".map",
+    ".d.ts",
+    ".pb.go",
+    "_pb2.py",
+    "_pb2_grpc.py",
+    ".generated.ts",
+    ".g.dart",
+    ".snap",
+)
 
 # extension -> (language, parse strategy)
 LANGUAGE_BY_EXT: dict[str, str] = {

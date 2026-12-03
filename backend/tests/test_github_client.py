@@ -29,7 +29,11 @@ async def test_not_found_maps_to_404_message(gh):
 
 
 async def test_rate_limit_message_includes_reset_and_hint(gh):
-    gh.get(f"{API}/repos/a/b").respond(403, headers={"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1893456000"}, json={"message": "API rate limit exceeded"})
+    gh.get(f"{API}/repos/a/b").respond(
+        403,
+        headers={"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1893456000"},
+        json={"message": "API rate limit exceeded"},
+    )
     async with GitHubClient(token="") as c:
         with pytest.raises(GitHubRateLimitError) as ei:
             await c.get_repo("a", "b")
@@ -70,7 +74,9 @@ async def test_fetch_file_falls_back_to_blob_api(gh):
     import base64
 
     gh.get(f"{RAW}/a/b/{'c' * 40}/x.py").respond(500)
-    gh.get(f"{API}/repos/a/b/git/blobs/{'d' * 40}").respond(json={"encoding": "base64", "content": base64.b64encode(b"print(1)").decode()})
+    gh.get(f"{API}/repos/a/b/git/blobs/{'d' * 40}").respond(
+        json={"encoding": "base64", "content": base64.b64encode(b"print(1)").decode()}
+    )
     async with GitHubClient(token="") as c:
         assert await c.fetch_file("a", "b", "c" * 40, "x.py", "d" * 40) == b"print(1)"
 
@@ -85,7 +91,17 @@ async def test_token_sent_as_bearer_but_never_in_urls(gh):
 
 
 async def test_tree_parsing_flags_truncation(gh):
-    gh.get(f"{API}/repos/a/b/git/trees/abc").respond(json={"sha": "abc", "truncated": True, "tree": [{"path": "a.py", "type": "blob", "size": 3, "sha": "1"}, {"path": "dir", "type": "tree", "sha": "2"}, {"path": "sub", "type": "commit", "sha": "3"}]})
+    gh.get(f"{API}/repos/a/b/git/trees/abc").respond(
+        json={
+            "sha": "abc",
+            "truncated": True,
+            "tree": [
+                {"path": "a.py", "type": "blob", "size": 3, "sha": "1"},
+                {"path": "dir", "type": "tree", "sha": "2"},
+                {"path": "sub", "type": "commit", "sha": "3"},
+            ],
+        }
+    )
     async with GitHubClient(token="") as c:
         t = await c.get_tree("a", "b", "abc")
     assert t.truncated and [e.path for e in t.entries] == ["a.py"] and t.submodules == ["sub"]

@@ -85,7 +85,9 @@ async def indexed(client, db, fixture_repo):
 
 @pytest.mark.parametrize("query,file,symbol", CASES)
 async def test_hybrid_retrieval_finds_expected_code(db, indexed, query, file, symbol):
-    res = await hybrid_search(db, indexed.id, preprocess_query(query), get_embedding_provider(), top_k=5, total_chunks=indexed.chunk_count)
+    res = await hybrid_search(
+        db, indexed.id, preprocess_query(query), get_embedding_provider(), top_k=5, total_chunks=indexed.chunk_count
+    )
     got = [(c.file_path, c.symbol_name) for c in res.chunks]
     assert (file, symbol) in got, got
     top = res.chunks[0]
@@ -94,7 +96,14 @@ async def test_hybrid_retrieval_finds_expected_code(db, indexed, query, file, sy
 
 
 async def test_result_fields_and_line_accuracy(db, indexed, fixture_repo):
-    res = await hybrid_search(db, indexed.id, preprocess_query("create_jwt"), get_embedding_provider(), top_k=3, total_chunks=indexed.chunk_count)
+    res = await hybrid_search(
+        db,
+        indexed.id,
+        preprocess_query("create_jwt"),
+        get_embedding_provider(),
+        top_k=3,
+        total_chunks=indexed.chunk_count,
+    )
     c = res.chunks[0]
     assert (c.file_path, c.symbol_name, c.symbol_kind) == ("server/auth.py", "create_jwt", "function")
     lines = (fixture_repo / c.file_path).read_text().split("\n")
@@ -109,15 +118,21 @@ async def test_modes_and_filters(db, indexed):
     kw = await hybrid_search(db, indexed.id, q, p, mode="keyword", total_chunks=indexed.chunk_count)
     assert vec.candidate_counts["keyword"] == 0 and vec.candidate_counts["vector"] > 0
     assert kw.candidate_counts["vector"] == 0 and kw.candidate_counts["keyword"] > 0
-    only_py = await hybrid_search(db, indexed.id, preprocess_query("order"), p, language="python", total_chunks=indexed.chunk_count)
+    only_py = await hybrid_search(
+        db, indexed.id, preprocess_query("order"), p, language="python", total_chunks=indexed.chunk_count
+    )
     assert only_py.chunks and all(c.language == "python" for c in only_py.chunks)
-    scoped = await hybrid_search(db, indexed.id, preprocess_query("order"), p, path_prefix="server/", total_chunks=indexed.chunk_count)
+    scoped = await hybrid_search(
+        db, indexed.id, preprocess_query("order"), p, path_prefix="server/", total_chunks=indexed.chunk_count
+    )
     assert scoped.chunks and all(c.file_path.startswith("server/") for c in scoped.chunks)
 
 
 async def test_path_and_symbol_exact_match_boost(db, indexed):
     p = get_embedding_provider()
-    res = await hybrid_search(db, indexed.id, preprocess_query("what is in server/db.py"), p, top_k=4, total_chunks=indexed.chunk_count)
+    res = await hybrid_search(
+        db, indexed.id, preprocess_query("what is in server/db.py"), p, top_k=4, total_chunks=indexed.chunk_count
+    )
     assert res.chunks[0].file_path == "server/db.py"
 
 
@@ -146,7 +161,9 @@ async def test_no_cross_repository_leakage(client, db, fixture_repo, indexed):
 
 
 async def test_nonsense_query_returns_weak_or_none(db, indexed):
-    res = await hybrid_search(db, indexed.id, preprocess_query("zzqxv wwkjh"), get_embedding_provider(), total_chunks=indexed.chunk_count)
+    res = await hybrid_search(
+        db, indexed.id, preprocess_query("zzqxv wwkjh"), get_embedding_provider(), total_chunks=indexed.chunk_count
+    )
     assert res.evidence in {"weak", "none"}
 
 
@@ -161,11 +178,19 @@ async def test_rerank_toggle_changes_scores_but_keeps_signals(db, indexed):
 
 async def test_search_api(client, other_auth_headers, db, fixture_repo, indexed):
     # `indexed` registered dev@example.com, so use its cookie-less bearer by logging in again
-    login = await client.post("/api/v1/auth/login", json={"email": "dev@example.com", "password": "correct-horse-battery"})
+    login = await client.post(
+        "/api/v1/auth/login", json={"email": "dev@example.com", "password": "correct-horse-battery"}
+    )
     h = {"Authorization": f"Bearer {login.json()['access_token']}"}
-    r = await client.post(f"/api/v1/repositories/{indexed.id}/search", json={"query": "where is the jwt generated", "top_k": 3}, headers=h)
+    r = await client.post(
+        f"/api/v1/repositories/{indexed.id}/search", json={"query": "where is the jwt generated", "top_k": 3}, headers=h
+    )
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["results"][0]["symbol_name"] == "create_jwt" and body["embedding"]["semantic"] is False
-    assert (await client.post(f"/api/v1/repositories/{indexed.id}/search", json={"query": "x"}, headers=other_auth_headers)).status_code == 404  # other user
-    assert (await client.post(f"/api/v1/repositories/{indexed.id}/search", json={"query": ""}, headers=h)).status_code == 422
+    assert (
+        await client.post(f"/api/v1/repositories/{indexed.id}/search", json={"query": "x"}, headers=other_auth_headers)
+    ).status_code == 404  # other user
+    assert (
+        await client.post(f"/api/v1/repositories/{indexed.id}/search", json={"query": ""}, headers=h)
+    ).status_code == 422

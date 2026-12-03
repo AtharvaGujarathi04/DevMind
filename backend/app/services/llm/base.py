@@ -15,9 +15,18 @@ class LLMClient(Protocol):
     provider: str
     model: str
 
-    async def complete(self, messages: list[dict[str, str]], *, json_mode: bool = False, max_tokens: int | None = None, temperature: float | None = None) -> LLMResponse: ...
+    async def complete(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        json_mode: bool = False,
+        max_tokens: int | None = None,
+        temperature: float | None = None,
+    ) -> LLMResponse: ...
 
-    def stream(self, messages: list[dict[str, str]], *, max_tokens: int | None = None, temperature: float | None = None) -> AsyncIterator[str]: ...
+    def stream(
+        self, messages: list[dict[str, str]], *, max_tokens: int | None = None, temperature: float | None = None
+    ) -> AsyncIterator[str]: ...
 
     async def aclose(self) -> None: ...
 
@@ -36,4 +45,9 @@ class LLMHandle:
         return self.client is not None
 
     def describe(self) -> dict[str, Any]:
-        return {"provider": self.provider if self.client else "local", "model": self.model if self.client else None, "configured": self.configured, "source": self.source}
+        return {
+            "provider": self.provider if self.client else "local",
+            "model": self.model if self.client else None,
+            "configured": self.configured,
+            "source": self.source,
+        }

@@ -22,6 +22,10 @@ async def ready(session: SessionDep) -> dict:
         "status": "ok" if ext else "degraded",
         "database": "ok",
         "pgvector": ext or "missing",
-        "embedding": {"provider": s.embedding_provider, "model": s.embedding_model, "dimensions": s.embedding_dimensions},
+        "embedding": {
+            "provider": s.embedding_provider,
+            "model": s.embedding_model,
+            "dimensions": s.embedding_dimensions,
+        },
         "llm": {"provider": s.llm_provider, "configured": s.llm_provider != "local" and bool(s.llm_api_key)},
     }

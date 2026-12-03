@@ -32,8 +32,16 @@ FIXTURE_REPO = Path(__file__).parent / "fixtures" / "sample_repo"
 def _migrate_database():
     """Build the test schema with the real Alembic migrations (not create_all)."""
     env = {**os.environ}
-    subprocess.run([sys.executable, "-m", "alembic", "downgrade", "base"], cwd=BACKEND_DIR, env=env, check=True, capture_output=True)
-    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND_DIR, env=env, check=True, capture_output=True)
+    subprocess.run(
+        [sys.executable, "-m", "alembic", "downgrade", "base"],
+        cwd=BACKEND_DIR,
+        env=env,
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND_DIR, env=env, check=True, capture_output=True
+    )
     yield
 
 
@@ -69,7 +77,9 @@ async def db():
         yield session
 
 
-async def register(client: AsyncClient, email: str = "dev@example.com", password: str = "correct-horse-battery", name: str = "Dev"):
+async def register(
+    client: AsyncClient, email: str = "dev@example.com", password: str = "correct-horse-battery", name: str = "Dev"
+):
     r = await client.post("/api/v1/auth/register", json={"email": email, "password": password, "display_name": name})
     assert r.status_code == 201, r.text
     return r.json()
@@ -85,8 +95,6 @@ async def auth_headers(client):
 async def other_auth_headers(client):
     data = await register(client, email="other@example.com", name="Other")
     return {"Authorization": f"Bearer {data['access_token']}"}
-
-
 
 
 @pytest.fixture
@@ -113,7 +121,15 @@ async def make_repo(db, user_email: str = "dev@example.com", full_name: str = "a
 
     user = await db.scalar(select(User).where(User.email == user_email))
     owner, name = full_name.split("/")
-    repo = Repository(owner_id=user.id, source="local", gh_owner=owner, name=name, full_name=full_name, url=f"https://github.com/{full_name}", status="pending")
+    repo = Repository(
+        owner_id=user.id,
+        source="local",
+        gh_owner=owner,
+        name=name,
+        full_name=full_name,
+        url=f"https://github.com/{full_name}",
+        status="pending",
+    )
     db.add(repo)
     await db.flush()
     job = IndexingJob(repository_id=repo.id, status="queued", phase="queued")

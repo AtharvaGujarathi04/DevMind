@@ -79,7 +79,16 @@ def _vec_literal(v: list[float]) -> str:
     return "[" + ",".join(f"{x:.6f}" for x in v) + "]"
 
 
-async def _vector_candidates(session: AsyncSession, repo_id: uuid.UUID, model: str, qvec: list[float], n: int, language, path_prefix, total_chunks: int) -> list[tuple[uuid.UUID, float]]:
+async def _vector_candidates(
+    session: AsyncSession,
+    repo_id: uuid.UUID,
+    model: str,
+    qvec: list[float],
+    n: int,
+    language,
+    path_prefix,
+    total_chunks: int,
+) -> list[tuple[uuid.UUID, float]]:
     s = get_settings()
     params: dict[str, Any] = {"r": repo_id, "m": model, "qv": _vec_literal(qvec), "n": n}
     flt = _filters(language, path_prefix, params)
@@ -104,7 +113,9 @@ async def _vector_candidates(session: AsyncSession, repo_id: uuid.UUID, model: s
     return [(r[0], float(r[1])) for r in rows]
 
 
-async def _keyword_candidates(session: AsyncSession, repo_id: uuid.UUID, tsq: str, n: int, language, path_prefix) -> list[tuple[uuid.UUID, float]]:
+async def _keyword_candidates(
+    session: AsyncSession, repo_id: uuid.UUID, tsq: str, n: int, language, path_prefix
+) -> list[tuple[uuid.UUID, float]]:
     params: dict[str, Any] = {"r": repo_id, "q": tsq, "n": n}
     flt = _filters(language, path_prefix, params)
     sql = f"""
@@ -114,11 +125,18 @@ async def _keyword_candidates(session: AsyncSession, repo_id: uuid.UUID, tsq: st
     return [(r[0], float(r[1])) for r in rows]
 
 
-async def _exact_candidates(session: AsyncSession, repo_id: uuid.UUID, q: ProcessedQuery, n: int, language, path_prefix) -> list[tuple[uuid.UUID, float]]:
+async def _exact_candidates(
+    session: AsyncSession, repo_id: uuid.UUID, q: ProcessedQuery, n: int, language, path_prefix
+) -> list[tuple[uuid.UUID, float]]:
     """Chunks whose symbol name equals a query identifier, or whose path matches a path mentioned in the query."""
     if not q.identifiers and not q.paths:
         return []
-    params: dict[str, Any] = {"r": repo_id, "n": n, "idents": [i.lower() for i in q.identifiers] or [""], "paths": [p.lower() for p in q.paths] or [""]}
+    params: dict[str, Any] = {
+        "r": repo_id,
+        "n": n,
+        "idents": [i.lower() for i in q.identifiers] or [""],
+        "paths": [p.lower() for p in q.paths] or [""],
+    }
     flt = _filters(language, path_prefix, params)
     sql = f"""
         SELECT c.id, CASE WHEN lower(c.symbol_name) = ANY(:idents) THEN 1.0 ELSE 0.8 END AS score FROM code_chunks c
@@ -133,9 +151,24 @@ async def _exact_candidates(session: AsyncSession, repo_id: uuid.UUID, q: Proces
 async def _load_chunks(session: AsyncSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, RetrievedChunk]:
     if not ids:
         return {}
-    rows = (await session.execute(text(f"SELECT {_CHUNK_COLS} FROM code_chunks c WHERE c.id = ANY(:ids)"), {"ids": ids})).all()
+    rows = (
+        await session.execute(text(f"SELECT {_CHUNK_COLS} FROM code_chunks c WHERE c.id = ANY(:ids)"), {"ids": ids})
+    ).all()
     return {
-        r[0]: RetrievedChunk(chunk_id=r[0], file_path=r[1], symbol_name=r[2], symbol_kind=r[3], parent_name=r[4], language=r[5], start_line=r[6], end_line=r[7], content=r[8], commit_sha=r[9], part=r[10], parts_total=r[11])
+        r[0]: RetrievedChunk(
+            chunk_id=r[0],
+            file_path=r[1],
+            symbol_name=r[2],
+            symbol_kind=r[3],
+            parent_name=r[4],
+            language=r[5],
+            start_line=r[6],
+            end_line=r[7],
+            content=r[8],
+            commit_sha=r[9],
+            part=r[10],
+            parts_total=r[11],
+        )
         for r in rows
     }
 
@@ -164,15 +197,37 @@ def rerank(chunks: list[RetrievedChunk], q: ProcessedQuery) -> None:
         sym_overlap = len(qtokens & sym) / max(1, min(len(qtokens), len(sym) or 1)) if sym and qtokens else 0.0
         path_overlap = len(qtokens & _tokens(c.file_path)) / max(1, len(qtokens)) if qtokens else 0.0
         body_overlap = len(qtokens & _tokens(c.content[:1500])) / max(1, len(qtokens)) if qtokens else 0.0
-        kind_prior = {"function": 1.0, "method": 1.0, "class": 0.8, "interface": 0.8, "section": 0.5, "module": 0.4, "class_body": 0.4, "text_block": 0.3}.get(c.symbol_kind, 0.5)
+        kind_prior = {
+            "function": 1.0,
+            "method": 1.0,
+            "class": 0.8,
+            "interface": 0.8,
+            "section": 0.5,
+            "module": 0.4,
+            "class_body": 0.4,
+            "text_block": 0.3,
+        }.get(c.symbol_kind, 0.5)
         exact = 1.0 if c.signals.get("exact_rank") is not None and c.signals.get("exact_score", 0) >= 1.0 else 0.0
-        score = 0.55 * c.signals["fusion_norm"] + 0.2 * min(1.0, sym_overlap + 0.5 * exact) + 0.1 * path_overlap + 0.1 * body_overlap + 0.05 * kind_prior
+        score = (
+            0.55 * c.signals["fusion_norm"]
+            + 0.2 * min(1.0, sym_overlap + 0.5 * exact)
+            + 0.1 * path_overlap
+            + 0.1 * body_overlap
+            + 0.05 * kind_prior
+        )
         lines = c.end_line - c.start_line + 1
         if lines < 3:
             score *= 0.8
         if not wants_tests and _TEST_PATH.search(c.file_path):
             score *= 0.85
-        c.signals.update({"symbol_overlap": round(sym_overlap, 3), "path_overlap": round(path_overlap, 3), "body_overlap": round(body_overlap, 3), "kind_prior": kind_prior})
+        c.signals.update(
+            {
+                "symbol_overlap": round(sym_overlap, 3),
+                "path_overlap": round(path_overlap, 3),
+                "body_overlap": round(body_overlap, 3),
+                "kind_prior": kind_prior,
+            }
+        )
         c.score = min(1.0, score)
 
 
@@ -195,7 +250,11 @@ async def hybrid_search(
     do_rerank = s.retrieval_rerank if do_rerank is None else do_rerank
     timings: dict[str, float] = {}
     if total_chunks is None:
-        total_chunks = int((await session.execute(text("SELECT count(*) FROM code_chunks WHERE repository_id = :r"), {"r": repo_id})).scalar_one())
+        total_chunks = int(
+            (
+                await session.execute(text("SELECT count(*) FROM code_chunks WHERE repository_id = :r"), {"r": repo_id})
+            ).scalar_one()
+        )
 
     vec: list[tuple[uuid.UUID, float]] = []
     kw: list[tuple[uuid.UUID, float]] = []

@@ -40,15 +40,25 @@ async def test_connect_index_and_browse_via_github_mock(client, auth_headers, gh
     paths = {t["path"]: t for t in tree}
     assert paths["server/auth.py"]["status"] == "indexed" and paths[".env"]["skip_reason"] == "secret_file"
 
-    f = (await client.get(f"/api/v1/repositories/{repo_id}/file", params={"path": "server/auth.py"}, headers=auth_headers)).json()
+    f = (
+        await client.get(
+            f"/api/v1/repositories/{repo_id}/file", params={"path": "server/auth.py"}, headers=auth_headers
+        )
+    ).json()
     assert f["content"] == (fixture_repo / "server/auth.py").read_text()
     assert {"create_jwt", "login", "register_user"} <= {s["name"] for s in f["symbols"]}
     assert f["commit_sha"] == "a" * 40 and f["parse_method"] == "ast"
-    skipped = (await client.get(f"/api/v1/repositories/{repo_id}/file", params={"path": ".env"}, headers=auth_headers)).json()
+    skipped = (
+        await client.get(f"/api/v1/repositories/{repo_id}/file", params={"path": ".env"}, headers=auth_headers)
+    ).json()
     assert skipped["content"] is None and skipped["status"] == "skipped"
-    assert (await client.get(f"/api/v1/repositories/{repo_id}/file", params={"path": "nope.py"}, headers=auth_headers)).status_code == 404
+    assert (
+        await client.get(f"/api/v1/repositories/{repo_id}/file", params={"path": "nope.py"}, headers=auth_headers)
+    ).status_code == 404
 
-    syms = (await client.get(f"/api/v1/repositories/{repo_id}/symbols", params={"q": "order"}, headers=auth_headers)).json()
+    syms = (
+        await client.get(f"/api/v1/repositories/{repo_id}/symbols", params={"q": "order"}, headers=auth_headers)
+    ).json()
     assert any(s["qualified_name"] == "OrderService.create_order" for s in syms)
 
 
@@ -79,7 +89,9 @@ async def test_authorization_isolates_repositories(client, auth_headers, other_a
     assert (await client.get(base, headers=auth_headers)).status_code == 200  # owner unaffected
 
 
-@pytest.mark.parametrize("url", ["https://evil.com/a/b", "http://github.com/a/b", "https://github.com/a", "https://169.254.169.254/x/y", ""])
+@pytest.mark.parametrize(
+    "url", ["https://evil.com/a/b", "http://github.com/a/b", "https://github.com/a", "https://169.254.169.254/x/y", ""]
+)
 async def test_invalid_urls_rejected_without_network_calls(client, auth_headers, gh, url):
     r = await _connect(client, auth_headers, url)
     assert r.status_code in (422,) and gh.calls.call_count == 0
@@ -89,14 +101,20 @@ async def test_github_errors_surface_clearly(client, auth_headers, gh):
     gh.get(f"{API}/repos/acme/missing").respond(404, json={"message": "Not Found"})
     r = await _connect(client, auth_headers, "https://github.com/acme/missing")
     assert r.status_code == 404 and "not found" in r.json()["error"]["message"].lower()
-    gh.get(f"{API}/repos/acme/limited").respond(403, headers={"x-ratelimit-remaining": "0"}, json={"message": "rate limit"})
+    gh.get(f"{API}/repos/acme/limited").respond(
+        403, headers={"x-ratelimit-remaining": "0"}, json={"message": "rate limit"}
+    )
     r = await _connect(client, auth_headers, "https://github.com/acme/limited")
     assert r.status_code == 429 and r.json()["error"]["code"] == "github_rate_limited"
     assert len((await client.get("/api/v1/repositories", headers=auth_headers)).json()) == 0
 
 
 async def test_download_failures_are_reported_not_silent(client, auth_headers, gh, db):
-    files = {"a.py": b"def a():\n    return 1\n", "b.py": b"def b():\n    return 2\n", "c.py": b"def c():\n    return 3\n"}
+    files = {
+        "a.py": b"def a():\n    return 1\n",
+        "b.py": b"def b():\n    return 2\n",
+        "c.py": b"def c():\n    return 3\n",
+    }
     mock_github_repo(gh, "acme", "flaky", files)
     from app.services.ingestion.source import git_blob_sha
     from tests.helpers import RAW

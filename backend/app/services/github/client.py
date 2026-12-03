@@ -66,7 +66,9 @@ class GitHubClient:
         await self.aclose()
 
     # ------------------------------------------------------------------ core
-    async def _request(self, method: str, url: str, *, params: dict | None = None, what: str = "GitHub") -> httpx.Response:
+    async def _request(
+        self, method: str, url: str, *, params: dict | None = None, what: str = "GitHub"
+    ) -> httpx.Response:
         last_exc: Exception | None = None
         for attempt in range(self._s.github_max_retries + 1):
             try:
@@ -84,7 +86,9 @@ class GitHubClient:
                     return self._check(resp, what)
             if attempt < self._s.github_max_retries:
                 await asyncio.sleep(min(2**attempt * 0.5, 8))
-        raise UpstreamError(f"Could not reach GitHub ({what}): {type(last_exc).__name__ if last_exc else 'unknown'}") from last_exc
+        raise UpstreamError(
+            f"Could not reach GitHub ({what}): {type(last_exc).__name__ if last_exc else 'unknown'}"
+        ) from last_exc
 
     @staticmethod
     def _raise_rate_limit_or_forbidden(resp: httpx.Response) -> None:
@@ -100,10 +104,16 @@ class GitHubClient:
             when = None
             if reset and reset.isdigit():
                 when = datetime.fromtimestamp(int(reset), UTC).isoformat()
-            hint = "Configure GITHUB_TOKEN on the server to raise the limit. " if not get_settings().github_token else ""
+            hint = (
+                "Configure GITHUB_TOKEN on the server to raise the limit. " if not get_settings().github_token else ""
+            )
             raise GitHubRateLimitError(
                 f"GitHub API rate limit reached. {hint}"
-                + (f"Resets at {when}." if when else (f"Retry after {retry_after}s." if retry_after else "Try again later.")),
+                + (
+                    f"Resets at {when}."
+                    if when
+                    else (f"Retry after {retry_after}s." if retry_after else "Try again later.")
+                ),
                 details={"reset_at": when, "retry_after": retry_after},
             )
         raise UpstreamError("GitHub denied access to this resource (private repository or insufficient permissions)")
@@ -131,14 +141,25 @@ class GitHubClient:
 
     async def get_tree(self, owner: str, name: str, sha: str) -> TreeResult:
         r = await self._request(
-            "GET", f"/repos/{quote(owner)}/{quote(name)}/git/trees/{quote(sha)}", params={"recursive": "1"}, what="Repository tree"
+            "GET",
+            f"/repos/{quote(owner)}/{quote(name)}/git/trees/{quote(sha)}",
+            params={"recursive": "1"},
+            what="Repository tree",
         )
         data = r.json()
         entries = [
-            TreeEntry(path=e["path"], size=int(e.get("size") or 0), sha=e["sha"]) for e in data.get("tree", []) if e.get("type") == "blob"
+            TreeEntry(path=e["path"], size=int(e.get("size") or 0), sha=e["sha"])
+            for e in data.get("tree", [])
+            if e.get("type") == "blob"
         ]
         subs = [e["path"] for e in data.get("tree", []) if e.get("type") == "commit"]
-        return TreeResult(sha=data.get("sha", sha), entries=entries, truncated=bool(data.get("truncated")), total_entries=len(entries), submodules=subs)
+        return TreeResult(
+            sha=data.get("sha", sha),
+            entries=entries,
+            truncated=bool(data.get("truncated")),
+            total_entries=len(entries),
+            submodules=subs,
+        )
 
     async def fetch_file(self, owner: str, name: str, commit_sha: str, path: str, blob_sha: str) -> bytes:
         """Fetch file bytes pinned to a commit. Raw endpoint first, blob API as fallback."""
@@ -151,7 +172,9 @@ class GitHubClient:
             logger.info("raw fetch %s -> %s; falling back to blob API", path, resp.status_code)
         except (httpx.TimeoutException, httpx.TransportError) as exc:
             logger.info("raw fetch failed for %s (%s); falling back to blob API", path, type(exc).__name__)
-        r = await self._request("GET", f"/repos/{quote(owner)}/{quote(name)}/git/blobs/{quote(blob_sha)}", what=f"File {path}")
+        r = await self._request(
+            "GET", f"/repos/{quote(owner)}/{quote(name)}/git/blobs/{quote(blob_sha)}", what=f"File {path}"
+        )
         data = r.json()
         if data.get("encoding") != "base64":
             raise UpstreamError(f"Unexpected blob encoding for {path}")
@@ -171,7 +194,9 @@ class GitHubClient:
         )
         return r.json()[:limit]
 
-    async def list_issues(self, owner: str, name: str, *, state: str = "open", per_page: int = 30, page: int = 1) -> list[dict[str, Any]]:
+    async def list_issues(
+        self, owner: str, name: str, *, state: str = "open", per_page: int = 30, page: int = 1
+    ) -> list[dict[str, Any]]:
         r = await self._request(
             "GET",
             f"/repos/{quote(owner)}/{quote(name)}/issues",

@@ -30,7 +30,9 @@ class Repository(Base, UUIDPK, Timestamps):
     __tablename__ = "repositories"
     __table_args__ = (UniqueConstraint("owner_id", "full_name", name="uq_repositories_owner_full_name"),)
 
-    owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
     source: Mapped[str] = mapped_column(String(16), default="github")  # github | local (eval/tests only)
     gh_owner: Mapped[str] = mapped_column(String(100))
     name: Mapped[str] = mapped_column(String(100))
@@ -97,7 +99,9 @@ class CodeSymbol(Base, UUIDPK, Timestamps):
     repository_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("repositories.id", ondelete="CASCADE"), index=True
     )
-    file_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("repository_files.id", ondelete="CASCADE"), index=True)
+    file_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("repository_files.id", ondelete="CASCADE"), index=True
+    )
     file_path: Mapped[str] = mapped_column(String(1024))
     name: Mapped[str] = mapped_column(String(300))
     qualified_name: Mapped[str] = mapped_column(String(600))
@@ -124,7 +128,9 @@ class CodeChunk(Base, UUIDPK, Timestamps):
     repository_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("repositories.id", ondelete="CASCADE"), index=True
     )
-    file_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("repository_files.id", ondelete="CASCADE"), index=True)
+    file_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("repository_files.id", ondelete="CASCADE"), index=True
+    )
     symbol_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("code_symbols.id", ondelete="SET NULL"), nullable=True
     )
@@ -142,7 +148,9 @@ class CodeChunk(Base, UUIDPK, Timestamps):
     content: Mapped[str] = mapped_column(Text)
     content_hash: Mapped[str] = mapped_column(String(64), index=True)
     search_text: Mapped[str] = mapped_column(Text)
-    tsv: Mapped[Any] = mapped_column(TSVECTOR, Computed("to_tsvector('simple', search_text || ' ' || content)", persisted=True))
+    tsv: Mapped[Any] = mapped_column(
+        TSVECTOR, Computed("to_tsvector('simple', search_text || ' ' || content)", persisted=True)
+    )
     chunking_method: Mapped[str] = mapped_column(String(24), default="ast")
 
 

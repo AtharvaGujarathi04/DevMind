@@ -22,7 +22,9 @@ async def resolve_llm(session: AsyncSession, user: User) -> LLMHandle:
         return LLMHandle(_override, _override.provider, _override.model, "server")
     s = get_settings()
     if user.llm_provider in DEFAULTS:
-        key = await session.scalar(select(UserApiKey).where(UserApiKey.user_id == user.id, UserApiKey.provider == user.llm_provider))
+        key = await session.scalar(
+            select(UserApiKey).where(UserApiKey.user_id == user.id, UserApiKey.provider == user.llm_provider)
+        )
         if key:
             client = OpenAICompatClient(user.llm_provider, decrypt_secret(key.encrypted_key), user.llm_model)
             return LLMHandle(client, user.llm_provider, client.model, "user")

@@ -56,7 +56,9 @@ class HashingEmbeddingProvider(EmbeddingProvider):
         feats: Counter[str] = Counter()
         words = subtokens(text)
         feats.update(words)
-        feats.update({w: 1 for w in compound_identifiers(text) if w not in STOPWORDS})  # whole identifiers (getUserById)
+        feats.update(
+            {w: 1 for w in compound_identifiers(text) if w not in STOPWORDS}
+        )  # whole identifiers (getUserById)
         feats.update(f"{a}_{b}" for a, b in zip(words, words[1:], strict=False))  # bigrams capture phrases
         vec = [0.0] * self.dimensions
         for tok, tf in feats.items():
@@ -150,7 +152,9 @@ def reset_embedding_provider() -> None:
     _provider = None
 
 
-async def embed_in_batches(provider: EmbeddingProvider, texts: list[str], batch_size: int, on_batch=None) -> list[list[float]]:
+async def embed_in_batches(
+    provider: EmbeddingProvider, texts: list[str], batch_size: int, on_batch=None
+) -> list[list[float]]:
     out: list[list[float]] = []
     for i in range(0, len(texts), batch_size):
         batch = texts[i : i + batch_size]

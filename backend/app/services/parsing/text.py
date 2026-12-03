@@ -38,7 +38,9 @@ def compound_identifiers(text: str) -> list[str]:
     return [i.lower() for i in identifiers(text) if len(split_identifier(i)) > 1]
 
 
-def build_search_text(*, path: str, qualified_name: str | None, docstring: str | None, signature: str | None, content: str) -> str:
+def build_search_text(
+    *, path: str, qualified_name: str | None, docstring: str | None, signature: str | None, content: str
+) -> str:
     """Augmentation text indexed alongside raw content so keyword search matches `getUserById` for 'user by id'."""
     parts = [path.replace("/", " ").replace(".", " ").replace("_", " ").replace("-", " ")]
     if qualified_name:
@@ -61,7 +63,16 @@ def build_search_text(*, path: str, qualified_name: str | None, docstring: str |
     return " ".join(p for p in parts if p)[:5000]
 
 
-def embedding_text(*, language: str | None, kind: str, qualified_name: str | None, path: str, docstring: str | None, content: str, max_chars: int = 2400) -> str:
+def embedding_text(
+    *,
+    language: str | None,
+    kind: str,
+    qualified_name: str | None,
+    path: str,
+    docstring: str | None,
+    content: str,
+    max_chars: int = 2400,
+) -> str:
     header = f"{language or 'text'} {kind} {qualified_name or ''} in {path}".strip()
     doc = f"\n{docstring[:400]}" if docstring else ""
     return f"{header}{doc}\n{content}"[:max_chars]

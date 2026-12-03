@@ -24,11 +24,20 @@ def mock_github_repo(
     blob_fallback: bool = True,
 ) -> None:
     router.get(f"{API}/repos/{owner}/{name}").respond(
-        json={"full_name": f"{owner}/{name}", "description": "demo repo", "default_branch": branch, "language": "Python", "stargazers_count": 7, "size": 12}
+        json={
+            "full_name": f"{owner}/{name}",
+            "description": "demo repo",
+            "default_branch": branch,
+            "language": "Python",
+            "stargazers_count": 7,
+            "size": 12,
+        }
     )
     router.get(f"{API}/repos/{owner}/{name}/commits/{branch}").respond(json={"sha": sha})
     tree = [{"path": p, "type": "blob", "size": len(d), "sha": git_blob_sha(d)} for p, d in files.items()]
-    router.get(f"{API}/repos/{owner}/{name}/git/trees/{sha}").respond(json={"sha": sha, "tree": tree, "truncated": truncated})
+    router.get(f"{API}/repos/{owner}/{name}/git/trees/{sha}").respond(
+        json={"sha": sha, "tree": tree, "truncated": truncated}
+    )
     for p, d in files.items():
         if raw_status == 200:
             router.get(f"{RAW}/{owner}/{name}/{sha}/{p}").respond(content=d)
@@ -62,7 +71,9 @@ class FakeLLM:
         from app.services.llm.base import LLMResponse
 
         self.calls.append(messages)
-        return LLMResponse(text=self.responder(messages), model=self.model, provider=self.provider, usage={"total_tokens": 1})
+        return LLMResponse(
+            text=self.responder(messages), model=self.model, provider=self.provider, usage={"total_tokens": 1}
+        )
 
     async def stream(self, messages, *, max_tokens=None, temperature=None):
         self.calls.append(messages)

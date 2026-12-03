@@ -8,11 +8,15 @@ CTX = "def create_jwt(email): hmac sha256"
 
 
 def v(answer, **kw):
-    return validate_citations(answer, valid_refs=VALID, known_paths=PATHS, line_counts=LINES, known_symbols=SYMS, context_text=CTX, **kw)
+    return validate_citations(
+        answer, valid_refs=VALID, known_paths=PATHS, line_counts=LINES, known_symbols=SYMS, context_text=CTX, **kw
+    )
 
 
 def test_valid_citations_pass_untouched_and_are_ordered():
-    r = v("JWTs come from `create_jwt` in `server/auth.py` [S1]. Orders are created in `OrderService.create_order` [S2][S1].")
+    r = v(
+        "JWTs come from `create_jwt` in `server/auth.py` [S1]. Orders are created in `OrderService.create_order` [S2][S1]."
+    )
     assert r.cited_refs == ["S1", "S2"] and not r.warnings and r.unsupported == 0
     assert "[S1]" in r.answer and "[S2]" in r.answer
 
@@ -25,7 +29,9 @@ def test_invented_refs_are_stripped_and_reported():
 
 
 def test_invented_paths_and_symbols_are_flagged():
-    r = v("See `server/payments.py` and `charge_card()` and `web/missing.ts` [S1]. Real: `server/orders.py`, `OrderService`.")
+    r = v(
+        "See `server/payments.py` and `charge_card()` and `web/missing.ts` [S1]. Real: `server/orders.py`, `OrderService`."
+    )
     assert set(r.unverified_paths) == {"server/payments.py", "web/missing.ts"}
     assert r.unverified_symbols == ["charge_card"]
     assert r.unsupported == 3 and 0 < r.unsupported_rate < 1

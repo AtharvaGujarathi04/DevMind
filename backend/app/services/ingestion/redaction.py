@@ -47,7 +47,10 @@ def redact_secrets(text: str) -> tuple[str, int]:
                 # Keep obviously-placeholder values (examples/docs) readable.
                 def _sub(m: re.Match[str]) -> str:
                     value = m.group(3)
-                    if re.fullmatch(r"(?i)(x+|\*+|changeme|change[-_]me|your[-_a-z0-9]*|example|placeholder|<[^>]*>|\$\{?[A-Z_]+\}?|%\(.*\)s)", value):
+                    if re.fullmatch(
+                        r"(?i)(x+|\*+|changeme|change[-_]me|your[-_a-z0-9]*|example|placeholder|<[^>]*>|\$\{?[A-Z_]+\}?|%\(.*\)s)",
+                        value,
+                    ):
                         return m.group(0)
                     nonlocal count
                     count += 1

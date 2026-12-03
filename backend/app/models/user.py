@@ -23,7 +23,9 @@ class UserApiKey(Base, UUIDPK, Timestamps):
     __tablename__ = "user_api_keys"
     __table_args__ = (UniqueConstraint("user_id", "provider", name="uq_user_api_keys_user_provider"),)
 
-    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
     provider: Mapped[str] = mapped_column(String(32))
     encrypted_key: Mapped[str] = mapped_column(String(1024))
     last4: Mapped[str] = mapped_column(String(8))

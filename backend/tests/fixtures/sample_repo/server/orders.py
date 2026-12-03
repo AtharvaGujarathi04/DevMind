@@ -1,4 +1,5 @@
 """Order processing: pricing, creation, payment and cancellation."""
+
 from server.config import TAX_RATE
 from server.db import get_connection
 

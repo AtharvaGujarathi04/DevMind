@@ -19,7 +19,13 @@ logger = logging.getLogger("devmind")
 async def lifespan(_: FastAPI):
     s = get_settings()
     configure_logging(s.log_level, s.log_json)
-    logger.info("DevMind API starting (env=%s, embeddings=%s/%s, llm=%s)", s.environment, s.embedding_provider, s.embedding_model, s.llm_provider)
+    logger.info(
+        "DevMind API starting (env=%s, embeddings=%s/%s, llm=%s)",
+        s.environment,
+        s.embedding_provider,
+        s.embedding_model,
+        s.llm_provider,
+    )
     try:
         from app.services.ingestion.worker import recover_interrupted_jobs
 
@@ -57,7 +63,13 @@ def create_app() -> FastAPI:
         response.headers["x-request-id"] = rid
         response.headers["x-content-type-options"] = "nosniff"
         response.headers["referrer-policy"] = "no-referrer"
-        logger.info("%s %s -> %s (%.0fms)", request.method, request.url.path, response.status_code, (time.perf_counter() - start) * 1000)
+        logger.info(
+            "%s %s -> %s (%.0fms)",
+            request.method,
+            request.url.path,
+            response.status_code,
+            (time.perf_counter() - start) * 1000,
+        )
         return response
 
     register_exception_handlers(app)

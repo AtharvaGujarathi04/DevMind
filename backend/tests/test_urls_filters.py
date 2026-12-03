@@ -52,7 +52,12 @@ def test_parse_repo_url_rejects(raw):
 def test_parse_issue_url():
     ref = parse_issue_url("https://github.com/expressjs/express/issues/5000")
     assert (ref.repo.full_name, ref.number) == ("expressjs/express", 5000)
-    for bad in ["https://github.com/a/b/issues/x", "https://github.com/a/b/pull/3", "https://github.com/a/b/issues", "https://github.com/a/b/issues/0"]:
+    for bad in [
+        "https://github.com/a/b/issues/x",
+        "https://github.com/a/b/pull/3",
+        "https://github.com/a/b/issues",
+        "https://github.com/a/b/issues/0",
+    ]:
         with pytest.raises(ValidationFailure):
             parse_issue_url(bad)
 

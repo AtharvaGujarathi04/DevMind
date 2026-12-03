@@ -39,7 +39,13 @@ def neutralize(text: str) -> str:
     return re.sub(r"<(/?)(context|untrusted_issue|issue|system|assistant|user)\b", r"<\\\1\2", text, flags=re.I)
 
 
-def build_context(chunks: list[RetrievedChunk], *, max_chars: int | None = None, max_chunks: int | None = None, max_chunk_lines: int | None = None) -> tuple[str, list[ContextSource]]:
+def build_context(
+    chunks: list[RetrievedChunk],
+    *,
+    max_chars: int | None = None,
+    max_chunks: int | None = None,
+    max_chunk_lines: int | None = None,
+) -> tuple[str, list[ContextSource]]:
     s = get_settings()
     max_chars = max_chars or s.context_max_chars
     max_chunks = max_chunks or s.context_max_chunks
@@ -68,5 +74,7 @@ def build_context(chunks: list[RetrievedChunk], *, max_chars: int | None = None,
         used += len(block)
         seen_ranges.add(key)
         blocks.append(block)
-        sources.append(ContextSource(ref, chunk, chunk.start_line, shown_end, truncated, bool(_INJECTION.search(chunk.content))))
+        sources.append(
+            ContextSource(ref, chunk, chunk.start_line, shown_end, truncated, bool(_INJECTION.search(chunk.content)))
+        )
     return "\n\n".join(blocks), sources

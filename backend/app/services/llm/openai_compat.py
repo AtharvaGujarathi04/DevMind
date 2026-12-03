@@ -61,7 +61,9 @@ class OpenAICompatClient:
         return UpstreamError(f"LLM provider error (HTTP {resp.status_code}){': ' + detail[:200] if detail else ''}")
 
     async def complete(self, messages, *, json_mode=False, max_tokens=None, temperature=None) -> LLMResponse:
-        payload = self._payload(messages, json_mode=json_mode, max_tokens=max_tokens, temperature=temperature, stream=False)
+        payload = self._payload(
+            messages, json_mode=json_mode, max_tokens=max_tokens, temperature=temperature, stream=False
+        )
         last: Exception | None = None
         for attempt in range(self._s.llm_max_retries + 1):
             try:
@@ -71,7 +73,12 @@ class OpenAICompatClient:
             else:
                 if r.status_code == 200:
                     data = r.json()
-                    return LLMResponse(text=data["choices"][0]["message"]["content"] or "", model=data.get("model", self.model), provider=self.provider, usage=data.get("usage", {}))
+                    return LLMResponse(
+                        text=data["choices"][0]["message"]["content"] or "",
+                        model=data.get("model", self.model),
+                        provider=self.provider,
+                        usage=data.get("usage", {}),
+                    )
                 last = self._error(r)
                 if r.status_code not in (429, 500, 502, 503, 504):
                     raise last

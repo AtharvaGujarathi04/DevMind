@@ -1,4 +1,5 @@
 """Database connection management."""
+
 import sqlite3
 
 from server.config import DATABASE_URL
@@ -11,9 +12,7 @@ def init_db():
     global _connection
     path = DATABASE_URL.replace("sqlite:///", "")
     _connection = sqlite3.connect(path, check_same_thread=False)
-    _connection.execute(
-        "CREATE TABLE IF NOT EXISTS users (email TEXT PRIMARY KEY, password_hash TEXT, salt TEXT)"
-    )
+    _connection.execute("CREATE TABLE IF NOT EXISTS users (email TEXT PRIMARY KEY, password_hash TEXT, salt TEXT)")
     _connection.execute(
         "CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY, email TEXT, total REAL, status TEXT)"
     )

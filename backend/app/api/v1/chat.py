@@ -18,7 +18,11 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["chat"])
 
 
-@router.post("/repositories/{repo_id}/chat", dependencies=[Depends(rate_limit("llm", "rate_limit_llm_per_minute"))], response_model=None)
+@router.post(
+    "/repositories/{repo_id}/chat",
+    dependencies=[Depends(rate_limit("llm", "rate_limit_llm_per_minute"))],
+    response_model=None,
+)
 async def chat(repo_id: UUID, body: ChatRequest, user: CurrentUser, session: SessionDep):
     """Ask a question about the repository. `stream=true` returns Server-Sent Events; otherwise JSON."""
     await get_owned_repository(session, user, repo_id)  # 404 for repositories the caller does not own
@@ -47,24 +51,45 @@ async def chat(repo_id: UUID, body: ChatRequest, user: CurrentUser, session: Ses
             yield chat_service.sse("error", {"code": exc.code, "message": exc.message})
         except Exception:
             logger.exception("Chat stream failed")
-            yield chat_service.sse("error", {"code": "internal_error", "message": "An unexpected error occurred while generating the answer."})
+            yield chat_service.sse(
+                "error",
+                {"code": "internal_error", "message": "An unexpected error occurred while generating the answer."},
+            )
         yield chat_service.sse("done", {})
 
-    return StreamingResponse(event_stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    return StreamingResponse(
+        event_stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    )
 
 
 @router.get("/repositories/{repo_id}/conversations", response_model=list[ConversationOut])
-async def list_repo_conversations(repo_id: UUID, user: CurrentUser, session: SessionDep, limit: int = Query(30, ge=1, le=100), offset: int = Query(0, ge=0)):
+async def list_repo_conversations(
+    repo_id: UUID,
+    user: CurrentUser,
+    session: SessionDep,
+    limit: int = Query(30, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+):
     repo = await get_owned_repository(session, user, repo_id)
-    q = select(Conversation).where(Conversation.repository_id == repo.id, Conversation.user_id == user.id).order_by(Conversation.updated_at.desc()).limit(limit).offset(offset)
+    q = (
+        select(Conversation)
+        .where(Conversation.repository_id == repo.id, Conversation.user_id == user.id)
+        .order_by(Conversation.updated_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
     return list((await session.scalars(q)).all())
 
 
 @router.get("/conversations/{conv_id}", response_model=ConversationDetail)
 async def get_conversation(conv_id: UUID, user: CurrentUser, session: SessionDep) -> ConversationDetail:
     conv = await chat_service.get_owned_conversation(session, user, conv_id)
-    msgs = (await session.scalars(select(Message).where(Message.conversation_id == conv.id).order_by(Message.created_at))).all()
-    return ConversationDetail(**ConversationOut.model_validate(conv).model_dump(), messages=[MessageOut.model_validate(m) for m in msgs])
+    msgs = (
+        await session.scalars(select(Message).where(Message.conversation_id == conv.id).order_by(Message.created_at))
+    ).all()
+    return ConversationDetail(
+        **ConversationOut.model_validate(conv).model_dump(), messages=[MessageOut.model_validate(m) for m in msgs]
+    )
 
 
 @router.delete("/conversations/{conv_id}", status_code=status.HTTP_204_NO_CONTENT)

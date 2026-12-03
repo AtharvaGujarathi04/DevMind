@@ -81,7 +81,14 @@ class LocalDirSource:
         h = hashlib.sha1(usedforsecurity=False)
         for p, data in self._walk():
             h.update(p.encode() + git_blob_sha(data).encode())
-        return SourceMeta(description=self.description, default_branch="main", head_sha=h.hexdigest(), primary_language=None, stars=None, size_kb=None)
+        return SourceMeta(
+            description=self.description,
+            default_branch="main",
+            head_sha=h.hexdigest(),
+            primary_language=None,
+            stars=None,
+            size_kb=None,
+        )
 
     async def list_tree(self, sha: str) -> TreeResult:
         entries = [TreeEntry(path=p, size=len(d), sha=git_blob_sha(d)) for p, d in self._walk()]

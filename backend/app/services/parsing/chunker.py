@@ -58,7 +58,9 @@ def _split_range(lines: list[str], start: int, end: int, lim: ChunkLimits) -> li
     while cur <= end:
         win_end = cur
         chars = 0
-        while win_end <= end and (win_end - cur) < lim.max_lines and chars + len(lines[win_end - 1]) + 1 <= lim.max_chars:
+        while (
+            win_end <= end and (win_end - cur) < lim.max_lines and chars + len(lines[win_end - 1]) + 1 <= lim.max_chars
+        ):
             chars += len(lines[win_end - 1]) + 1
             win_end += 1
         win_end = max(win_end - 1, cur)  # inclusive end of the window; always makes progress
@@ -81,7 +83,9 @@ def _trim(lines: list[str], s: int, e: int) -> tuple[int, int] | None:
 
 
 def _meaningful(lines: list[str], s: int, e: int) -> bool:
-    return any(_WORDY.search(lines[i - 1]) for i in range(s, e + 1)) and not all(_TRIVIAL.match(lines[i - 1]) for i in range(s, e + 1))
+    return any(_WORDY.search(lines[i - 1]) for i in range(s, e + 1)) and not all(
+        _TRIVIAL.match(lines[i - 1]) for i in range(s, e + 1)
+    )
 
 
 def _emit(specs: list[ChunkSpec], lines: list[str], s: int, e: int, lim: ChunkLimits, **meta) -> None:
@@ -92,7 +96,11 @@ def _emit(specs: list[ChunkSpec], lines: list[str], s: int, e: int, lim: ChunkLi
     windows = _split_range(lines, s, e, lim)
     windows = [w for w in (_trim(lines, a, b) for a, b in windows) if w]
     for n, (a, b) in enumerate(windows, 1):
-        specs.append(ChunkSpec(start_line=a, end_line=b, content="\n".join(lines[a - 1 : b]), part=n, parts_total=len(windows), **meta))
+        specs.append(
+            ChunkSpec(
+                start_line=a, end_line=b, content="\n".join(lines[a - 1 : b]), part=n, parts_total=len(windows), **meta
+            )
+        )
 
 
 def chunk_parsed(source: str, path: str, parsed: ParsedFile, lim: ChunkLimits) -> list[ChunkSpec]:
@@ -187,7 +195,18 @@ def chunk_fallback(source: str, language: str | None, lim: ChunkLimits) -> list[
                 title = m.group(2)
         sections.append((start, len(lines), title))
         for a, b, t in sections:
-            _emit(specs, lines, a, b, lim, symbol_name=t, qualified_name=t, symbol_kind="section", parent_name=None, method="fallback")
+            _emit(
+                specs,
+                lines,
+                a,
+                b,
+                lim,
+                symbol_name=t,
+                qualified_name=t,
+                symbol_kind="section",
+                parent_name=None,
+                method="fallback",
+            )
         return specs
 
     step = max(1, lim.fallback_lines - lim.fallback_overlap)
@@ -199,7 +218,9 @@ def chunk_fallback(source: str, language: str | None, lim: ChunkLimits) -> list[
         trimmed = _trim(lines, pos, end)
         if trimmed:
             for a, b in _split_range(lines, trimmed[0], trimmed[1], lim2)[:1]:
-                specs.append(ChunkSpec(None, None, "text_block", None, a, b, "\n".join(lines[a - 1 : b]), method="fallback"))
+                specs.append(
+                    ChunkSpec(None, None, "text_block", None, a, b, "\n".join(lines[a - 1 : b]), method="fallback")
+                )
                 end = b
         idx += 1
         if end >= total:

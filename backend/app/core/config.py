@@ -99,7 +99,9 @@ class Settings(BaseSettings):
 
     @property
     def sync_database_url(self) -> str:
-        return self.database_url.replace("+asyncpg", "+psycopg") if "+asyncpg" in self.database_url else self.database_url
+        return (
+            self.database_url.replace("+asyncpg", "+psycopg") if "+asyncpg" in self.database_url else self.database_url
+        )
 
 
 @lru_cache

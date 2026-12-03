@@ -6,13 +6,35 @@ from dataclasses import dataclass, field
 from app.services.parsing.text import STOPWORDS, split_identifier
 
 _BACKTICK = re.compile(r"`([^`\n]{2,120})`")
-_PATH = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)+[\w.-]+\.[A-Za-z0-9]{1,5}|[\w-]+\.(?:py|js|jsx|ts|tsx|java|go|rb|rs|md|yml|yaml|json|toml|sh|c|h|cpp|cs|php))(?::\d+(?:-\d+)?)?")
+_PATH = re.compile(
+    r"(?<![\w/.-])((?:[\w.-]+/)+[\w.-]+\.[A-Za-z0-9]{1,5}|[\w-]+\.(?:py|js|jsx|ts|tsx|java|go|rb|rs|md|yml|yaml|json|toml|sh|c|h|cpp|cs|php))(?::\d+(?:-\d+)?)?"
+)
 _IDENT = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\b")
 _WORD = re.compile(r"[A-Za-z][A-Za-z0-9]*")
 _ANAPHORA = re.compile(r"\b(it|its|that|this|those|these|they|them|there|the same|above|previous|earlier|then)\b", re.I)
 _QUESTION_WORDS = STOPWORDS | {"explain", "show", "tell", "describe", "work", "works", "working", "happen", "happens", "use", "used", "using", "get", "gets", "find", "implement", "implemented", "implementation", "code", "please", "repository", "repo", "project", "codebase", "function", "functions", "file", "files", "which", "handle", "handles"}  # fmt: skip
 
-_SUFFIXES = ("ications", "ication", "ations", "ation", "itions", "ition", "ments", "ment", "ings", "ing", "ions", "ion", "ers", "er", "ies", "ed", "es", "s", "ly")
+_SUFFIXES = (
+    "ications",
+    "ication",
+    "ations",
+    "ation",
+    "itions",
+    "ition",
+    "ments",
+    "ment",
+    "ings",
+    "ing",
+    "ions",
+    "ion",
+    "ers",
+    "er",
+    "ies",
+    "ed",
+    "es",
+    "s",
+    "ly",
+)
 
 
 def stem(word: str) -> str:
@@ -81,17 +103,32 @@ class ProcessedQuery:
 
 
 def _is_code_like(tok: str) -> bool:
-    return "_" in tok or (tok != tok.lower() and tok != tok.upper() and not tok.istitle()) or (tok.istitle() and re.search(r"[a-z][A-Z]", tok) is not None)
+    return (
+        "_" in tok
+        or (tok != tok.lower() and tok != tok.upper() and not tok.istitle())
+        or (tok.istitle() and re.search(r"[a-z][A-Z]", tok) is not None)
+    )
 
 
-def preprocess_query(question: str, *, last_user_question: str | None = None, context_symbols: list[str] | None = None, expand: bool = True) -> ProcessedQuery:
+def preprocess_query(
+    question: str,
+    *,
+    last_user_question: str | None = None,
+    context_symbols: list[str] | None = None,
+    expand: bool = True,
+) -> ProcessedQuery:
     q = question.strip()
     paths = [m.group(1) for m in _PATH.finditer(q)]
     backticked = [m.group(1).strip("() ") for m in _BACKTICK.finditer(q)]
     identifiers: list[str] = []
     for tok in backticked + _IDENT.findall(q):
         base = tok.split("(")[0].split(".")[-1] if "." in tok and "/" not in tok else tok
-        if len(base) >= 3 and (_is_code_like(base) or tok in backticked) and base.lower() not in STOPWORDS and base not in paths:
+        if (
+            len(base) >= 3
+            and (_is_code_like(base) or tok in backticked)
+            and base.lower() not in STOPWORDS
+            and base not in paths
+        ):
             identifiers.append(base)
     identifiers = list(dict.fromkeys(identifiers))
 
@@ -119,4 +156,13 @@ def preprocess_query(question: str, *, last_user_question: str | None = None, co
     expansions = expand_terms(keywords) if expand else []
     if expansions:
         text = f"{text} {' '.join(expansions)}"
-    return ProcessedQuery(original=q, text=text, keywords=keywords, identifiers=identifiers, paths=paths, context_terms=context_terms, expansions=expansions, rewritten=rewritten)
+    return ProcessedQuery(
+        original=q,
+        text=text,
+        keywords=keywords,
+        identifiers=identifiers,
+        paths=paths,
+        context_terms=context_terms,
+        expansions=expansions,
+        rewritten=rewritten,
+    )

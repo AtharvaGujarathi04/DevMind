@@ -1,4 +1,5 @@
 """User authentication: registration, password hashing, login and JWT handling."""
+
 import base64
 import hashlib
 import hmac

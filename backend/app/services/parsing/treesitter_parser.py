@@ -123,7 +123,9 @@ class _Walker:
             else:
                 value = node.child_by_field_name("value")
                 if value is not None and value.type in _FUNC_VALUE_TYPES | {"class"}:
-                    self.add(name="default", kind="function", parent=parent, node=value, outer=node, qualified="default")
+                    self.add(
+                        name="default", kind="function", parent=parent, node=value, outer=node, qualified="default"
+                    )
             return
         if t in {"function_declaration", "generator_function_declaration"}:
             name = _text(node.child_by_field_name("name")) or "anonymous"
@@ -136,8 +138,16 @@ class _Walker:
                 for member in body.named_children:
                     self.visit_class_member_js(member, sym.qualified_name)
         elif t in {"interface_declaration", "type_alias_declaration", "enum_declaration"}:
-            kind = {"interface_declaration": "interface", "type_alias_declaration": "type", "enum_declaration": "enum"}[t]
-            self.add(name=_text(node.child_by_field_name("name")) or "anonymous", kind=kind, parent=parent, node=node, outer=outer)
+            kind = {"interface_declaration": "interface", "type_alias_declaration": "type", "enum_declaration": "enum"}[
+                t
+            ]
+            self.add(
+                name=_text(node.child_by_field_name("name")) or "anonymous",
+                kind=kind,
+                parent=parent,
+                node=node,
+                outer=outer,
+            )
         elif t in {"lexical_declaration", "variable_declaration"}:
             for decl in node.named_children:
                 if decl.type != "variable_declarator":
@@ -147,7 +157,14 @@ class _Walker:
                 if value is None or name_node is None:
                     continue
                 if value.type in _FUNC_VALUE_TYPES:
-                    self.add(name=_text(name_node), kind="function", parent=parent, node=value, outer=outer or node, calls_from=value)
+                    self.add(
+                        name=_text(name_node),
+                        kind="function",
+                        parent=parent,
+                        node=value,
+                        outer=outer or node,
+                        calls_from=value,
+                    )
                 elif value.type == "class":
                     self.add(name=_text(name_node), kind="class", parent=parent, node=value, outer=outer or node)
                 elif value.type == "call_expression" and _text(value.child_by_field_name("function")) == "require":
@@ -163,9 +180,19 @@ class _Walker:
                     if left.type == "member_expression":
                         prop = _text(left.child_by_field_name("property"))
                         obj = _text(left.child_by_field_name("object"))
-                        self.add(name=prop, kind="function", parent=obj, node=right, outer=node, qualified=left_text, calls_from=right)
+                        self.add(
+                            name=prop,
+                            kind="function",
+                            parent=obj,
+                            node=right,
+                            outer=node,
+                            qualified=left_text,
+                            calls_from=right,
+                        )
                     elif left.type == "identifier":
-                        self.add(name=left_text, kind="function", parent=parent, node=right, outer=node, calls_from=right)
+                        self.add(
+                            name=left_text, kind="function", parent=parent, node=right, outer=node, calls_from=right
+                        )
         elif t in {"internal_module", "module", "namespace_declaration"}:
             body = node.child_by_field_name("body")
             ns = _text(node.child_by_field_name("name"))
@@ -192,8 +219,16 @@ class _Walker:
         t = node.type
         if t == "import_declaration":
             self.imports.append(_text(node).replace("import", "", 1).replace(";", "").replace("static", "", 1).strip())
-        elif t in {"class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"}:
-            kind = {"class_declaration": "class", "interface_declaration": "interface", "enum_declaration": "enum"}.get(t, "class")
+        elif t in {
+            "class_declaration",
+            "interface_declaration",
+            "enum_declaration",
+            "record_declaration",
+            "annotation_type_declaration",
+        }:
+            kind = {"class_declaration": "class", "interface_declaration": "interface", "enum_declaration": "enum"}.get(
+                t, "class"
+            )
             name = _text(node.child_by_field_name("name")) or "anonymous"
             sym = self.add(name=name, kind=kind, parent=parent, node=node)
             body = node.child_by_field_name("body")
@@ -227,7 +262,25 @@ def parse_treesitter(source: str, language: str, path: str = "") -> ParsedFile:
             walker.visit_java(child)
         else:
             walker.visit_js(child)
-    result = ParsedFile(language=language, method="tree-sitter", symbols=walker.symbols, imports=list(dict.fromkeys(walker.imports)))
+    result = ParsedFile(
+        language=language, method="tree-sitter", symbols=walker.symbols, imports=list(dict.fromkeys(walker.imports))
+    )
     if root.has_error:
         result.error = "syntax errors present; structure extracted on a best-effort basis"
     return result
+
+
+def has_syntax_errors(source: str, language: str, path: str = "") -> bool | None:
+    """True/False for languages with a grammar (python via ast); None when unknown."""
+    if language == "python":
+        import ast
+
+        try:
+            ast.parse(source)
+            return False
+        except (SyntaxError, ValueError, RecursionError):
+            return True
+    key = "tsx" if language == "typescript" and path.lower().endswith(".tsx") else language
+    if key not in {"javascript", "typescript", "tsx", "java"}:
+        return None
+    return bool(_parser(key).parse(source.encode("utf-8")).root_node.has_error)

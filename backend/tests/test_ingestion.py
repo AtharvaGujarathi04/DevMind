@@ -1,4 +1,3 @@
-
 import pytest
 from sqlalchemy import func, select
 
@@ -48,15 +47,25 @@ async def test_chunk_metadata_and_embeddings_persisted(db, fixture_repo, user):
         assert c.repository_id == repo.id and c.commit_sha == repo.head_sha
         assert c.file_path and c.language and c.start_line >= 1 and c.end_line >= c.start_line
         assert c.content and len(c.content_hash) == 64 and c.symbol_kind
-    n_emb = await db.scalar(select(func.count()).select_from(ChunkEmbedding).where(ChunkEmbedding.repository_id == repo.id))
+    n_emb = await db.scalar(
+        select(func.count()).select_from(ChunkEmbedding).where(ChunkEmbedding.repository_id == repo.id)
+    )
     assert n_emb == len(chunks)
     emb = (await db.scalars(select(ChunkEmbedding).limit(1))).one()
     assert emb.dimensions == 384 and emb.model == repo.embedding_model and len(emb.embedding) == 384
     create_order = next(c for c in chunks if c.symbol_name == "create_order")
-    assert (create_order.parent_name, create_order.symbol_kind, create_order.file_path) == ("OrderService", "method", "server/orders.py")
+    assert (create_order.parent_name, create_order.symbol_kind, create_order.file_path) == (
+        "OrderService",
+        "method",
+        "server/orders.py",
+    )
     src = (fixture_repo / "server/orders.py").read_text().split("\n")
     assert create_order.content == "\n".join(src[create_order.start_line - 1 : create_order.end_line])
-    sym = await db.scalar(select(CodeSymbol).where(CodeSymbol.repository_id == repo.id, CodeSymbol.qualified_name == "OrderService.create_order"))
+    sym = await db.scalar(
+        select(CodeSymbol).where(
+            CodeSymbol.repository_id == repo.id, CodeSymbol.qualified_name == "OrderService.create_order"
+        )
+    )
     assert sym and "calculate_total" in sym.calls and "reserve" in sym.calls
 
 
@@ -65,7 +74,11 @@ async def test_secrets_are_redacted_everywhere(db, fixture_repo, user):
     cfg = await db.scalar(select(RepositoryFile).where(RepositoryFile.path == "server/config.py"))
     assert cfg.has_redactions and "[REDACTED]" in cfg.content
     assert "sk-abcdefghijkl" not in cfg.content and "hunter2" not in cfg.content
-    leaked = await db.scalar(select(func.count()).select_from(CodeChunk).where(CodeChunk.content.like("%sk-abcdefghijkl%") | CodeChunk.content.like("%hunter2-super%")))
+    leaked = await db.scalar(
+        select(func.count())
+        .select_from(CodeChunk)
+        .where(CodeChunk.content.like("%sk-abcdefghijkl%") | CodeChunk.content.like("%hunter2-super%"))
+    )
     assert leaked == 0
 
 
@@ -81,7 +94,11 @@ async def test_reindex_is_idempotent_and_skips_unchanged(db, fixture_repo, user)
     await db.refresh(repo)
     await db.refresh(job2)
     assert (repo.chunk_count, repo.symbol_count, repo.indexed_file_count) == counts
-    assert job2.files_unchanged == repo.indexed_file_count and job2.chunks_embedded == 0 and job2.report["processed_files"] == 0
+    assert (
+        job2.files_unchanged == repo.indexed_file_count
+        and job2.chunks_embedded == 0
+        and job2.report["processed_files"] == 0
+    )
     assert await db.scalar(select(func.count()).select_from(ChunkEmbedding)) == repo.chunk_count  # no duplicates
 
 
@@ -90,9 +107,15 @@ async def test_incremental_update_reuses_embeddings_and_removes_deleted(db, fixt
 
     repo, _ = await index_fixture(db, fixture_repo)
     orders = fixture_repo / "server/orders.py"
-    orders.write_text(orders.read_text().replace("return round(subtotal * (1 + TAX_RATE), 2)", "return round(subtotal * (1 + TAX_RATE) + SHIPPING, 2)"))
+    orders.write_text(
+        orders.read_text().replace(
+            "return round(subtotal * (1 + TAX_RATE), 2)", "return round(subtotal * (1 + TAX_RATE) + SHIPPING, 2)"
+        )
+    )
     (fixture_repo / "web/src/cart.js").unlink()
-    (fixture_repo / "server/shipping.py").write_text('def shipping_cost(weight):\n    """Compute shipping."""\n    return 5 + weight * 2\n')
+    (fixture_repo / "server/shipping.py").write_text(
+        'def shipping_cost(weight):\n    """Compute shipping."""\n    return 5 + weight * 2\n'
+    )
     job2 = IndexingJob(repository_id=repo.id)
     db.add(job2)
     await db.commit()
@@ -100,12 +123,20 @@ async def test_incremental_update_reuses_embeddings_and_removes_deleted(db, fixt
     await db.refresh(job2)
     await db.refresh(repo)
     assert repo.status == "ready"
-    paths = set(await db.scalars(select(RepositoryFile.path).where(RepositoryFile.repository_id == repo.id, RepositoryFile.status == "indexed")))
+    paths = set(
+        await db.scalars(
+            select(RepositoryFile.path).where(
+                RepositoryFile.repository_id == repo.id, RepositoryFile.status == "indexed"
+            )
+        )
+    )
     assert "web/src/cart.js" not in paths and "server/shipping.py" in paths
     assert job2.report["processed_files"] == 2  # orders.py (changed) + shipping.py (new)
     assert job2.chunks_reused > 0  # unchanged chunks of orders.py kept their vectors
     assert 0 < job2.chunks_embedded < 6
-    total_chunks = await db.scalar(select(func.count()).select_from(CodeChunk).where(CodeChunk.repository_id == repo.id))
+    total_chunks = await db.scalar(
+        select(func.count()).select_from(CodeChunk).where(CodeChunk.repository_id == repo.id)
+    )
     assert total_chunks == await db.scalar(select(func.count()).select_from(ChunkEmbedding))
     ct = await db.scalar(select(CodeChunk).where(CodeChunk.symbol_name == "calculate_total"))
     assert "SHIPPING" in ct.content

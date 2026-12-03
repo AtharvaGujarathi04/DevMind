@@ -27,19 +27,36 @@ from app.services.retrieval.search import hybrid_search
 router = APIRouter(prefix="/repositories", tags=["repositories"])
 
 
-@router.post("", response_model=ConnectResponse, status_code=status.HTTP_202_ACCEPTED, dependencies=[Depends(rate_limit("connect", "rate_limit_llm_per_minute"))])
+@router.post(
+    "",
+    response_model=ConnectResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(rate_limit("connect", "rate_limit_llm_per_minute"))],
+)
 async def connect_repository(body: ConnectRepositoryRequest, user: CurrentUser, session: SessionDep) -> ConnectResponse:
     """Connect a public GitHub repository and start indexing in the background (idempotent)."""
     async with GitHubClient() as client:
         repo, job, created, new_job = await repo_service.connect_repository(session, user, body.url, client)
     if new_job:
         enqueue_indexing(repo.id, job.id)
-    return ConnectResponse(repository=RepositoryOut.model_validate(repo), job=IndexingJobOut.model_validate(job), already_connected=not created)
+    return ConnectResponse(
+        repository=RepositoryOut.model_validate(repo),
+        job=IndexingJobOut.model_validate(job),
+        already_connected=not created,
+    )
 
 
 @router.get("", response_model=list[RepositoryOut])
-async def list_repositories(user: CurrentUser, session: SessionDep, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0)) -> list[Repository]:
-    rows = await session.scalars(select(Repository).where(Repository.owner_id == user.id).order_by(Repository.created_at.desc()).limit(limit).offset(offset))
+async def list_repositories(
+    user: CurrentUser, session: SessionDep, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0)
+) -> list[Repository]:
+    rows = await session.scalars(
+        select(Repository)
+        .where(Repository.owner_id == user.id)
+        .order_by(Repository.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
     return list(rows)
 
 
@@ -67,14 +84,18 @@ async def reindex(repo_id: UUID, user: CurrentUser, session: SessionDep) -> Inde
 @router.get("/{repo_id}/jobs/latest", response_model=IndexingJobOut)
 async def latest_job(repo_id: UUID, user: CurrentUser, session: SessionDep) -> IndexingJob:
     repo = await repo_service.get_owned_repository(session, user, repo_id)
-    job = await session.scalar(select(IndexingJob).where(IndexingJob.repository_id == repo.id).order_by(IndexingJob.created_at.desc()).limit(1))
+    job = await session.scalar(
+        select(IndexingJob).where(IndexingJob.repository_id == repo.id).order_by(IndexingJob.created_at.desc()).limit(1)
+    )
     if job is None:
         raise NotFoundError("No indexing job found")
     return job
 
 
 @router.get("/{repo_id}/tree", response_model=list[FileEntryOut])
-async def file_tree(repo_id: UUID, user: CurrentUser, session: SessionDep, include_skipped: bool = True) -> list[RepositoryFile]:
+async def file_tree(
+    repo_id: UUID, user: CurrentUser, session: SessionDep, include_skipped: bool = True
+) -> list[RepositoryFile]:
     repo = await repo_service.get_owned_repository(session, user, repo_id)
     q = select(RepositoryFile).where(RepositoryFile.repository_id == repo.id)
     if not include_skipped:
@@ -83,14 +104,22 @@ async def file_tree(repo_id: UUID, user: CurrentUser, session: SessionDep, inclu
 
 
 @router.get("/{repo_id}/file", response_model=FileDetailOut)
-async def get_file(repo_id: UUID, user: CurrentUser, session: SessionDep, path: str = Query(min_length=1, max_length=1024)) -> FileDetailOut:
+async def get_file(
+    repo_id: UUID, user: CurrentUser, session: SessionDep, path: str = Query(min_length=1, max_length=1024)
+) -> FileDetailOut:
     """The actual indexed file content (secrets redacted at ingestion), with symbols and metadata."""
     repo = await repo_service.get_owned_repository(session, user, repo_id)
-    f = await session.scalar(select(RepositoryFile).where(RepositoryFile.repository_id == repo.id, RepositoryFile.path == path))
+    f = await session.scalar(
+        select(RepositoryFile).where(RepositoryFile.repository_id == repo.id, RepositoryFile.path == path)
+    )
     if f is None:
         raise NotFoundError("File not found in this repository")
-    symbols = (await session.scalars(select(CodeSymbol).where(CodeSymbol.file_id == f.id).order_by(CodeSymbol.start_line))).all()
-    chunk_count = await session.scalar(select(func.count()).select_from(CodeChunk).where(CodeChunk.file_id == f.id)) or 0
+    symbols = (
+        await session.scalars(select(CodeSymbol).where(CodeSymbol.file_id == f.id).order_by(CodeSymbol.start_line))
+    ).all()
+    chunk_count = (
+        await session.scalar(select(func.count()).select_from(CodeChunk).where(CodeChunk.file_id == f.id)) or 0
+    )
     return FileDetailOut(
         path=f.path, language=f.language, size_bytes=f.size_bytes, line_count=f.line_count, status=f.status, skip_reason=f.skip_reason,
         commit_sha=f.commit_sha, content=f.content, parse_method=f.parse_method, parse_error=f.parse_error, imports=f.imports or [],
@@ -99,7 +128,13 @@ async def get_file(repo_id: UUID, user: CurrentUser, session: SessionDep, path: 
 
 
 @router.get("/{repo_id}/symbols", response_model=list[SymbolOut])
-async def list_symbols(repo_id: UUID, user: CurrentUser, session: SessionDep, q: str | None = Query(None, max_length=100), limit: int = Query(50, ge=1, le=200)) -> list[CodeSymbol]:
+async def list_symbols(
+    repo_id: UUID,
+    user: CurrentUser,
+    session: SessionDep,
+    q: str | None = Query(None, max_length=100),
+    limit: int = Query(50, ge=1, le=200),
+) -> list[CodeSymbol]:
     repo = await repo_service.get_owned_repository(session, user, repo_id)
     stmt = select(CodeSymbol).where(CodeSymbol.repository_id == repo.id)
     if q:

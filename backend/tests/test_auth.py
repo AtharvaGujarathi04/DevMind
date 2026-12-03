@@ -4,7 +4,10 @@ from app.core.security import hash_password, verify_password
 
 
 async def test_register_login_me_flow(client):
-    r = await client.post("/api/v1/auth/register", json={"email": "A@Example.com", "password": "correct-horse-battery", "display_name": "Ann"})
+    r = await client.post(
+        "/api/v1/auth/register",
+        json={"email": "A@Example.com", "password": "correct-horse-battery", "display_name": "Ann"},
+    )
     assert r.status_code == 201
     body = r.json()
     assert body["user"]["email"] == "a@example.com"
@@ -40,7 +43,10 @@ async def test_registration_validation(client, payload):
 
 
 async def test_login_rejects_bad_credentials_uniformly(client):
-    await client.post("/api/v1/auth/register", json={"email": "a@example.com", "password": "correct-horse-battery", "display_name": "Ann"})
+    await client.post(
+        "/api/v1/auth/register",
+        json={"email": "a@example.com", "password": "correct-horse-battery", "display_name": "Ann"},
+    )
     wrong_pw = await client.post("/api/v1/auth/login", json={"email": "a@example.com", "password": "nope-nope-nope"})
     no_user = await client.post("/api/v1/auth/login", json={"email": "ghost@example.com", "password": "nope-nope-nope"})
     assert wrong_pw.status_code == no_user.status_code == 401
@@ -53,7 +59,10 @@ async def test_protected_route_requires_auth(client):
 
 
 async def test_cookie_auth_requires_csrf_header_for_unsafe_methods(client):
-    await client.post("/api/v1/auth/register", json={"email": "a@example.com", "password": "correct-horse-battery", "display_name": "Ann"})
+    await client.post(
+        "/api/v1/auth/register",
+        json={"email": "a@example.com", "password": "correct-horse-battery", "display_name": "Ann"},
+    )
     # cookie jar now holds the session cookie
     assert (await client.get("/api/v1/auth/me")).status_code == 200
     r = await client.patch("/api/v1/auth/me", json={"display_name": "New"})
@@ -63,7 +72,10 @@ async def test_cookie_auth_requires_csrf_header_for_unsafe_methods(client):
 
 
 async def test_logout_clears_cookie(client):
-    await client.post("/api/v1/auth/register", json={"email": "a@example.com", "password": "correct-horse-battery", "display_name": "Ann"})
+    await client.post(
+        "/api/v1/auth/register",
+        json={"email": "a@example.com", "password": "correct-horse-battery", "display_name": "Ann"},
+    )
     r = await client.post("/api/v1/auth/logout")
     assert r.status_code == 204
     client.cookies.clear()
@@ -92,7 +104,9 @@ async def test_rate_limit_on_auth(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "rate_limit_enabled", True)
     monkeypatch.setattr(get_settings(), "rate_limit_auth_per_minute", 3)
     codes = [
-        (await client.post("/api/v1/auth/login", json={"email": "a@example.com", "password": "whatever-pw"})).status_code
+        (
+            await client.post("/api/v1/auth/login", json={"email": "a@example.com", "password": "whatever-pw"})
+        ).status_code
         for _ in range(5)
     ]
     assert codes[:3] == [401, 401, 401] and codes[3:] == [429, 429]

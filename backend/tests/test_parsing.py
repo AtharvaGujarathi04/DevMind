@@ -78,7 +78,7 @@ def test_python_syntax_error_raises_for_fallback():
         parse_source("bad.py", "python", "def broken(:\n  pass")
 
 
-JS = '''const express = require('express');
+JS = """const express = require('express');
 import { a } from './a';
 
 /** Creates the app. */
@@ -96,7 +96,7 @@ export class Router extends Base {
 }
 
 export const arrow = async (x) => { return x * 2; };
-'''
+"""
 
 
 def test_javascript_symbols():
@@ -114,7 +114,7 @@ def test_javascript_symbols():
     assert any(c.qualified_name == "createApplication" and c.start_line == 4 for c in chunks)  # doc comment attached
 
 
-TS = '''export interface User { id: number; email: string }
+TS = """export interface User { id: number; email: string }
 export type Id = string | number;
 enum Role { Admin, User }
 export default class Store<T> {
@@ -122,18 +122,24 @@ export default class Store<T> {
   add(item: T): void { this.items.push(item); }
 }
 const render = (props: Props): JSX.Element => <div>{props.name}</div>;
-'''
+"""
 
 
 def test_typescript_and_tsx():
     p = parse_source("src/store.ts", "typescript", TS.replace("<div>{props.name}</div>", "null"))
     names = {(s.qualified_name, s.kind) for s in p.symbols}
-    assert {("User", "interface"), ("Id", "type"), ("Role", "enum"), ("Store", "class"), ("Store.add", "method")} <= names
+    assert {
+        ("User", "interface"),
+        ("Id", "type"),
+        ("Role", "enum"),
+        ("Store", "class"),
+        ("Store.add", "method"),
+    } <= names
     tsx = parse_source("src/c.tsx", "typescript", TS)
     assert any(s.name == "render" for s in tsx.symbols)
 
 
-JAVA = '''package shop;
+JAVA = """package shop;
 import java.util.List;
 
 /** Service doc. */
@@ -144,7 +150,7 @@ public class Service {
     public int work(int x) { return helper(x); }
     interface Inner { void f(); }
 }
-'''
+"""
 
 
 def test_java_symbols():

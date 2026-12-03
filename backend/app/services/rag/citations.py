@@ -42,7 +42,9 @@ def extract_mentions(answer: str) -> Mentions:
             continue
         if _IDENT.match(tok):
             name = tok.removesuffix("()").split(".")[-1]
-            if len(name) >= 3 and (("_" in name) or re.search(r"[a-z][A-Z]", name) or name[0].isupper() or tok.endswith("()")):
+            if len(name) >= 3 and (
+                ("_" in name) or re.search(r"[a-z][A-Z]", name) or name[0].isupper() or tok.endswith("()")
+            ):
                 m.symbols.add(name)
     return m
 
@@ -72,7 +74,9 @@ def _path_known(tok: str, known_paths: set[str]) -> bool:
 def validate_citations(
     answer: str,
     *,
-    valid_refs: dict[str, tuple[str, int, int]],  # ref -> (file_path, start_line, end_line) of evidence shown to the model
+    valid_refs: dict[
+        str, tuple[str, int, int]
+    ],  # ref -> (file_path, start_line, end_line) of evidence shown to the model
     known_paths: set[str],
     line_counts: dict[str, int],
     known_symbols: set[str],
@@ -95,7 +99,9 @@ def validate_citations(
     cleaned = REF_GROUP.sub(fix, answer)
     cleaned = re.sub(r"[ \t]+([.,;:])", r"\1", cleaned)
     if invalid:
-        warnings.append(f"Removed {len(set(invalid))} citation marker(s) that do not correspond to retrieved evidence: {', '.join(sorted(set(invalid)))}.")
+        warnings.append(
+            f"Removed {len(set(invalid))} citation marker(s) that do not correspond to retrieved evidence: {', '.join(sorted(set(invalid)))}."
+        )
 
     mentions = extract_mentions(cleaned)
     checked = unsupported = 0
@@ -106,7 +112,11 @@ def validate_citations(
             unverified_paths.append(p)
             unsupported += 1
     if unverified_paths:
-        warnings.append("Mentioned file path(s) not found in the indexed repository: " + ", ".join(f"`{p}`" for p in unverified_paths) + ".")
+        warnings.append(
+            "Mentioned file path(s) not found in the indexed repository: "
+            + ", ".join(f"`{p}`" for p in unverified_paths)
+            + "."
+        )
 
     bad_lines: list[str] = []
     prose = _prose(cleaned)
@@ -124,9 +134,13 @@ def validate_citations(
             bad_lines.append(f"{path}:{a}" + (f"-{b}" if b else ""))
             unsupported += 1
         elif not any(fp == resolved and s <= lo and hi <= e for fp, s, e in valid_refs.values()):
-            warnings.append(f"Line reference `{path}:{a}{'-' + b if b else ''}` is outside the retrieved evidence (exists in the file but was not shown to the model).")
+            warnings.append(
+                f"Line reference `{path}:{a}{'-' + b if b else ''}` is outside the retrieved evidence (exists in the file but was not shown to the model)."
+            )
     if bad_lines:
-        warnings.append("Line reference(s) outside the file's actual line range: " + ", ".join(f"`{x}`" for x in bad_lines) + ".")
+        warnings.append(
+            "Line reference(s) outside the file's actual line range: " + ", ".join(f"`{x}`" for x in bad_lines) + "."
+        )
 
     unverified_symbols: list[str] = []
     for sym in sorted(mentions.symbols):
@@ -135,7 +149,11 @@ def validate_citations(
             unverified_symbols.append(sym)
             unsupported += 1
     if unverified_symbols:
-        warnings.append("Symbol(s) not found in the repository index or retrieved code: " + ", ".join(f"`{s}`" for s in unverified_symbols) + ".")
+        warnings.append(
+            "Symbol(s) not found in the repository index or retrieved code: "
+            + ", ".join(f"`{s}`" for s in unverified_symbols)
+            + "."
+        )
 
     return ValidationResult(
         answer=cleaned.strip(), cited_refs=cited, invalid_refs=sorted(set(invalid)), unverified_paths=unverified_paths,

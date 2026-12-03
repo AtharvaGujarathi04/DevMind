@@ -29,11 +29,15 @@ async def get_owned_conversation(session: AsyncSession, user: User, conv_id: UUI
 
 
 async def _history(session: AsyncSession, conv_id: UUID) -> list[HistoryTurn]:
-    msgs = (await session.scalars(select(Message).where(Message.conversation_id == conv_id).order_by(Message.created_at))).all()
+    msgs = (
+        await session.scalars(select(Message).where(Message.conversation_id == conv_id).order_by(Message.created_at))
+    ).all()
     return [HistoryTurn(m.role, m.content, (m.meta or {}).get("cited_symbols")) for m in msgs]
 
 
-async def chat_events(user_id: UUID, repo_id: UUID, content: str, conversation_id: UUID | None, stream: bool) -> AsyncIterator[dict[str, Any]]:
+async def chat_events(
+    user_id: UUID, repo_id: UUID, content: str, conversation_id: UUID | None, stream: bool
+) -> AsyncIterator[dict[str, Any]]:
     """Runs one chat turn in its own DB session (safe for streaming responses) and yields RAG events plus `saved`."""
     async with get_sessionmaker()() as session:
         user = await session.get(User, user_id)
@@ -72,18 +76,45 @@ async def chat_events(user_id: UUID, repo_id: UUID, content: str, conversation_i
                 await llm.client.aclose()
         assert final is not None
         cited_symbols = [c["symbol_name"] for c in final["citations"] if c.get("symbol_name")][:6]
-        meta = {k: final[k] for k in ("warnings", "confidence", "evidence", "insufficient_evidence", "validation", "meta", "retrieved_sources")} | {"cited_symbols": cited_symbols}
-        assistant = Message(conversation_id=conv.id, role="assistant", content=final["answer"], sources=final["citations"], meta=meta)
+        meta = {
+            k: final[k]
+            for k in (
+                "warnings",
+                "confidence",
+                "evidence",
+                "insufficient_evidence",
+                "validation",
+                "meta",
+                "retrieved_sources",
+            )
+        } | {"cited_symbols": cited_symbols}
+        assistant = Message(
+            conversation_id=conv.id, role="assistant", content=final["answer"], sources=final["citations"], meta=meta
+        )
         session.add(assistant)
         conv.title = conv.title or content[:80]
         await session.commit()
         await session.refresh(conv)
         await session.refresh(user_msg)
         await session.refresh(assistant)
-        yield {"type": "final", **final, "conversation_id": str(conv.id), "message_id": str(assistant.id), "user_message_id": str(user_msg.id)}
+        yield {
+            "type": "final",
+            **final,
+            "conversation_id": str(conv.id),
+            "message_id": str(assistant.id),
+            "user_message_id": str(user_msg.id),
+        }
         yield {"type": "saved", "conversation": conv, "user_message": user_msg, "assistant_message": assistant}
 
 
 async def _save_failure(session: AsyncSession, conv: Conversation, message: str) -> None:
-    session.add(Message(conversation_id=conv.id, role="assistant", content=f"Request failed: {message}", sources=[], meta={"error": message, "warnings": [message]}))
+    session.add(
+        Message(
+            conversation_id=conv.id,
+            role="assistant",
+            content=f"Request failed: {message}",
+            sources=[],
+            meta={"error": message, "warnings": [message]},
+        )
+    )
     await session.commit()

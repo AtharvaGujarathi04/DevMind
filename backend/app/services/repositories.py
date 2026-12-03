@@ -23,7 +23,9 @@ async def get_owned_repository(session: AsyncSession, user: User, repo_id: UUID)
 
 async def create_or_get_active_job(session: AsyncSession, repo: Repository) -> tuple[IndexingJob, bool]:
     """Idempotent: the partial unique index guarantees one queued/running job per repository."""
-    active = await session.scalar(select(IndexingJob).where(IndexingJob.repository_id == repo.id, IndexingJob.status.in_(["queued", "running"])))
+    active = await session.scalar(
+        select(IndexingJob).where(IndexingJob.repository_id == repo.id, IndexingJob.status.in_(["queued", "running"]))
+    )
     if active:
         return active, False
     job = IndexingJob(repository_id=repo.id, status="queued", phase="queued")
@@ -33,13 +35,19 @@ async def create_or_get_active_job(session: AsyncSession, repo: Repository) -> t
         await session.commit()
     except IntegrityError:
         await session.rollback()
-        active = await session.scalar(select(IndexingJob).where(IndexingJob.repository_id == repo.id, IndexingJob.status.in_(["queued", "running"])))
+        active = await session.scalar(
+            select(IndexingJob).where(
+                IndexingJob.repository_id == repo.id, IndexingJob.status.in_(["queued", "running"])
+            )
+        )
         assert active is not None
         return active, False
     return job, True
 
 
-async def connect_repository(session: AsyncSession, user: User, url: str, client: GitHubClient) -> tuple[Repository, IndexingJob, bool, bool]:
+async def connect_repository(
+    session: AsyncSession, user: User, url: str, client: GitHubClient
+) -> tuple[Repository, IndexingJob, bool, bool]:
     """Validate the URL, confirm the repository exists on GitHub, persist it and queue indexing.
 
     Returns (repository, job, created_new_repo, created_new_job).
@@ -47,11 +55,21 @@ async def connect_repository(session: AsyncSession, user: User, url: str, client
     ref: RepoRef = parse_repo_url(url)
     info = await client.get_repo(ref.owner, ref.name)  # raises NotFound / rate-limit errors synchronously
     full_name = info.get("full_name") or ref.full_name
-    existing = await session.scalar(select(Repository).where(Repository.owner_id == user.id, Repository.full_name == full_name))
+    existing = await session.scalar(
+        select(Repository).where(Repository.owner_id == user.id, Repository.full_name == full_name)
+    )
     if existing:
-        job, new_job = await create_or_get_active_job(session, existing) if existing.status in {"failed", "pending"} else (None, False)
+        job, new_job = (
+            await create_or_get_active_job(session, existing)
+            if existing.status in {"failed", "pending"}
+            else (None, False)
+        )
         if job is None:
-            job = await session.scalar(select(IndexingJob).where(IndexingJob.repository_id == existing.id).order_by(IndexingJob.created_at.desc()))
+            job = await session.scalar(
+                select(IndexingJob)
+                .where(IndexingJob.repository_id == existing.id)
+                .order_by(IndexingJob.created_at.desc())
+            )
         return existing, job, False, new_job  # type: ignore[return-value]
 
     gh_owner, name = full_name.split("/", 1)
