@@ -119,7 +119,8 @@ class SentenceTransformerProvider(EmbeddingProvider):
             raise ServiceUnavailableError("Install `sentence-transformers` to use this embedding provider") from exc
         self._model = SentenceTransformer(s.embedding_model)
         self.model = s.embedding_model
-        self.dimensions = int(self._model.get_sentence_embedding_dimension() or s.embedding_dimensions)
+        get_dim = getattr(self._model, "get_embedding_dimension", None) or self._model.get_sentence_embedding_dimension
+        self.dimensions = int(get_dim() or s.embedding_dimensions)
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
         vecs = await asyncio.to_thread(lambda: self._model.encode(texts, normalize_embeddings=True).tolist())
