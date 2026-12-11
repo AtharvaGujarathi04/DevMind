@@ -14,7 +14,7 @@ from app.services.llm.base import LLMResponse
 logger = logging.getLogger(__name__)
 
 DEFAULTS = {
-    "groq": ("https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
+    "groq": ("https://api.groq.com/openai/v1", "openai/gpt-oss-120b"),
     "openai": ("https://api.openai.com/v1", "gpt-4o-mini"),
 }
 
@@ -43,6 +43,9 @@ class OpenAICompatClient:
             "max_tokens": max_tokens or self._s.llm_max_output_tokens,
             "stream": stream,
         }
+        if self.provider == "groq" and self.model.startswith("openai/gpt-oss"):
+            # Reasoning tokens count against max_tokens; keep them small so the answer is not truncated.
+            payload["reasoning_effort"] = "low"
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
         return payload
@@ -57,8 +60,20 @@ class OpenAICompatClient:
         if resp.status_code in (401, 403):
             return UpstreamError("The LLM provider rejected the API key. Check it in Settings.")
         if resp.status_code == 429:
-            return UpstreamError("The LLM provider rate-limited the request. Try again shortly.")
+            return UpstreamError(
+                "The LLM provider rate-limited the request"
+                + (f": {detail[:240]}" if detail else ". Try again shortly.")
+            )
         return UpstreamError(f"LLM provider error (HTTP {resp.status_code}){': ' + detail[:200] if detail else ''}")
+
+    @staticmethod
+    def _backoff(attempt: int, resp: httpx.Response | None) -> float:
+        """Exponential backoff, but honour a provider's Retry-After (e.g. Groq per-minute token caps), capped at 30s."""
+        try:
+            wait = float(resp.headers["retry-after"]) if resp is not None else 0.0
+        except (KeyError, ValueError):
+            wait = 0.0
+        return min(max(wait + 0.5 if wait else 0.0, 2**attempt), 30.0)
 
     async def complete(self, messages, *, json_mode=False, max_tokens=None, temperature=None) -> LLMResponse:
         payload = self._payload(
@@ -66,6 +81,7 @@ class OpenAICompatClient:
         )
         last: Exception | None = None
         for attempt in range(self._s.llm_max_retries + 1):
+            r: httpx.Response | None = None
             try:
                 r = await self._client.post("/chat/completions", json=payload)
             except (httpx.TimeoutException, httpx.TransportError) as exc:
@@ -83,7 +99,7 @@ class OpenAICompatClient:
                 if r.status_code not in (429, 500, 502, 503, 504):
                     raise last
             if attempt < self._s.llm_max_retries:
-                await asyncio.sleep(min(2**attempt, 8))
+                await asyncio.sleep(self._backoff(attempt, r))
         assert last is not None
         raise last
 
