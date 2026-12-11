@@ -103,3 +103,18 @@ async def test_stream_gives_up_after_retries(sleeps):
             _ = [t async for t in client.stream([{"role": "user", "content": "x"}])]
     await client.aclose()
     assert len(sleeps) == 2
+
+
+async def test_typographic_lookalikes_are_normalised_complete_and_stream():
+    client = OpenAICompatClient("groq", "k")
+    with respx.mock:
+        respx.post(URL).mock(
+            side_effect=[
+                httpx.Response(200, json={"choices": [{"message": {"content": "sub‑app [S1]"}}], "usage": {}}),
+                _sse("sub‑app", " [S1]"),
+            ]
+        )
+        res = await client.complete([{"role": "user", "content": "x"}])
+        out = "".join([t async for t in client.stream([{"role": "user", "content": "x"}])])
+    await client.aclose()
+    assert res.text == "sub-app [S1]" and out == "sub-app [S1]"

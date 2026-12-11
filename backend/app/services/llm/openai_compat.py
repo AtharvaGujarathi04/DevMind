@@ -18,6 +18,10 @@ DEFAULTS = {
     "openai": ("https://api.openai.com/v1", "gpt-4o-mini"),
 }
 
+# Some models emit typographic look-alikes (non-breaking hyphen, narrow/no-break spaces) that break identifier and
+# citation matching; map them to their ASCII equivalents.
+_ASCII = str.maketrans({"\u2011": "-", "\u202f": " ", "\u00a0": " ", "\u2060": None, "\u200b": None})
+
 
 class OpenAICompatClient:
     def __init__(self, provider: str, api_key: str, model: str | None = None, base_url: str | None = None):
@@ -95,7 +99,7 @@ class OpenAICompatClient:
                 if r.status_code == 200:
                     data = r.json()
                     return LLMResponse(
-                        text=data["choices"][0]["message"]["content"] or "",
+                        text=(data["choices"][0]["message"]["content"] or "").translate(_ASCII),
                         model=data.get("model", self.model),
                         provider=self.provider,
                         usage=data.get("usage", {}),
@@ -134,7 +138,7 @@ class OpenAICompatClient:
                             continue
                         if delta:
                             started = True
-                            yield delta
+                            yield delta.translate(_ASCII)
                     return
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 if started or attempt >= self._s.llm_max_retries:
