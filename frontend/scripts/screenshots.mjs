@@ -1,5 +1,6 @@
-// Captures the landing-page screenshots from a *running* stack (frontend :3000 + QA backend :8000, see backend/qa/qa_server.py).
-// Usage: node scripts/screenshots.mjs   (env: E2E_BASE_URL, PW_CHROMIUM)
+// Captures the landing-page screenshots from a *running real stack* (frontend :3000 + API :8000, real GitHub, and whatever
+// LLM/embedding provider the API is configured with). The QA harness is not needed.
+// Usage: node scripts/screenshots.mjs   (env: E2E_BASE_URL, PW_CHROMIUM, SHOTS_ISSUE = expressjs/express issue number)
 import { existsSync } from "node:fs";
 import { chromium } from "@playwright/test";
 
@@ -43,11 +44,11 @@ await page.getByTestId("assistant-message").first().getByRole("button", { name: 
 await page.waitForTimeout(1500);
 await page.screenshot({ path: out("chat") });
 
-// Investigation: bundled sample repo + sample issue
-const demo = await connect("https://github.com/acme/shopdemo");
-await page.goto(`${demo}/issues`);
-await page.getByRole("button", { name: "Investigate" }).nth(1).click();
-await page.getByText(/Overall confidence/).waitFor({ timeout: 90_000 });
+// Investigation: a real open issue on the same repository
+const issue = process.env.SHOTS_ISSUE ?? "7350";
+await page.goto(`${express}/issues`);
+await page.locator("li", { hasText: `#${issue}` }).getByRole("button", { name: "Investigate" }).click();
+await page.getByText(/Overall confidence/).waitFor({ timeout: 180_000 });
 await page.getByRole("tab", { name: /Evidence/ }).click();
 await page.waitForTimeout(500);
 await page.screenshot({ path: out("investigation") });
