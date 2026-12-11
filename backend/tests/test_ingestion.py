@@ -110,11 +110,13 @@ async def test_incremental_update_reuses_embeddings_and_removes_deleted(db, fixt
     orders.write_text(
         orders.read_text().replace(
             "return round(subtotal * (1 + TAX_RATE), 2)", "return round(subtotal * (1 + TAX_RATE) + SHIPPING, 2)"
-        )
+        ),
+        newline="\n",
     )
     (fixture_repo / "web/src/cart.js").unlink()
     (fixture_repo / "server/shipping.py").write_text(
-        'def shipping_cost(weight):\n    """Compute shipping."""\n    return 5 + weight * 2\n'
+        'def shipping_cost(weight):\n    """Compute shipping."""\n    return 5 + weight * 2\n',
+        newline="\n",
     )
     job2 = IndexingJob(repository_id=repo.id)
     db.add(job2)
@@ -158,7 +160,7 @@ async def test_repo_limits_truncate_and_report(db, tmp_path, user, monkeypatch):
     d = tmp_path / "many"
     d.mkdir()
     for i in range(6):
-        (d / f"mod{i}.py").write_text(f"def f{i}():\n    return {i}\n")
+        (d / f"mod{i}.py").write_text(f"def f{i}():\n    return {i}\n", newline="\n")
     repo, job = await make_repo(db)
     await index_repository(repo.id, job.id, LocalDirSource(d))
     await db.refresh(repo)
@@ -169,7 +171,7 @@ async def test_repo_limits_truncate_and_report(db, tmp_path, user, monkeypatch):
 async def test_parse_failure_falls_back_to_line_chunks(db, tmp_path, user):
     d = tmp_path / "bad"
     d.mkdir()
-    (d / "broken.py").write_text("def oops(:\n    pass\n" + "x = 1\n" * 10)
+    (d / "broken.py").write_text("def oops(:\n    pass\n" + "x = 1\n" * 10, newline="\n")
     repo, job = await make_repo(db)
     await index_repository(repo.id, job.id, LocalDirSource(d))
     f = await db.scalar(select(RepositoryFile).where(RepositoryFile.path == "broken.py"))
