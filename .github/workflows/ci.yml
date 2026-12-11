@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -40,6 +41,9 @@ jobs:
       - run: ruff format --check .
       - run: mypy app
       - run: pytest -q
+      - name: Dependency audit (non-blocking)
+        continue-on-error: true
+        run: pip install pip-audit && pip-audit -r requirements.txt
 
   frontend:
     runs-on: ubuntu-latest
@@ -60,6 +64,9 @@ jobs:
       - run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+      - name: Dependency audit (non-blocking)
+        continue-on-error: true
+        run: npm audit --audit-level=high
 
   e2e:
     # Browser flow against the QA harness (GitHub is simulated from local fixtures; no LLM). Not a production configuration.
