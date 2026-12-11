@@ -90,8 +90,9 @@ async def cancel(repo_id: UUID, user: CurrentUser, session: SessionDep) -> Index
     )
     if job is None:
         raise ConflictError("There is no active indexing job to cancel")
-    if not cancel_indexing(job.id):
+    if not await cancel_indexing(job.id):
         raise ConflictError("The job is not running in this API process (multi-worker setups cannot cancel remotely)")
+    await session.refresh(job)
     return job
 
 

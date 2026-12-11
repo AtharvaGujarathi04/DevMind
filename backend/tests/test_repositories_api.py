@@ -183,7 +183,7 @@ async def test_cancel_indexing(client, auth_headers, other_auth_headers, gh, fix
 
     assert (await client.post(f"/api/v1/repositories/{repo_id}/cancel", headers=other_auth_headers)).status_code == 404
     c = await client.post(f"/api/v1/repositories/{repo_id}/cancel", headers=auth_headers)
-    assert c.status_code == 202
+    assert c.status_code == 202 and c.json()["status"] == "cancelled"  # final state is stored before the reply
     await worker.drain()
 
     job = await db.scalar(select(IndexingJob).where(IndexingJob.repository_id == repo_id))

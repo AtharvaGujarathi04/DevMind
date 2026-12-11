@@ -83,12 +83,16 @@ async def _mark_cancelled(repo_id: UUID, job_id: UUID) -> None:
     logger.info("Indexing job %s cancelled", job_id)
 
 
-def cancel_indexing(job_id: UUID) -> bool:
-    """Cancel a queued/running job owned by this process. False if it is not running here."""
+async def cancel_indexing(job_id: UUID, wait_seconds: float = 10.0) -> bool:
+    """Cancel a queued/running job owned by this process and wait (bounded) until its final state is stored.
+
+    False if the job is not running in this process.
+    """
     task = _by_job.get(job_id)
     if task is None or task.done():
         return False
     task.cancel()
+    await asyncio.wait([task], timeout=wait_seconds)
     return True
 
 
