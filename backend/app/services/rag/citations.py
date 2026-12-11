@@ -9,7 +9,8 @@ Nothing here trusts the model: validation uses only DB-derived facts and the ret
 import re
 from dataclasses import dataclass, field
 
-REF_GROUP = re.compile(r"\[\s*(S\d+(?:\s*[,;]\s*S\d+)*)\s*\]")
+# Models sometimes drift to fullwidth lenticular brackets (【S1】); accept them and normalise to [S1].
+REF_GROUP = re.compile(r"[\[【]\s*(S\d+(?:\s*[,;]\s*S\d+)*)\s*[\]】]")
 _FENCE = re.compile(r"```.*?```", re.S)
 _INLINE = re.compile(r"`([^`\n]{1,160})`")
 _CODE_EXT = r"(?:py|pyi|js|jsx|mjs|cjs|ts|tsx|java|go|rb|rs|c|h|cpp|hpp|cs|php|kt|swift|scala|sh|sql|md|rst|yaml|yml|toml|json|ini|cfg|html|css)"

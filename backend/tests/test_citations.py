@@ -61,3 +61,9 @@ def test_insufficient_evidence_detected_and_confidence():
     assert confidence_level("strong", good) == "high" and confidence_level("weak", good) == "medium"
     bad = v("`ghost_fn` [S5]")
     assert confidence_level("weak", bad) == "low"
+
+
+def test_fullwidth_bracket_citations_are_recognised_and_normalised():
+    r = v("`create_jwt` signs the token【S1】 and orders are stored【S2, S9】.")
+    assert r.cited_refs == ["S1", "S2"] and r.invalid_refs == ["S9"]
+    assert "[S1]" in r.answer and "[S2]" in r.answer and "【" not in r.answer
