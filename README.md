@@ -138,18 +138,20 @@ cp .env.example .env
 docker compose up --build        # db + backend (runs migrations) + frontend
 ```
 
-Web: http://localhost:3000 · API: http://localhost:8000/docs. `docker-compose.yml` validates (`docker compose config`), **but the images were not built or run in the development sandbox because it has no Docker daemon**; CI does not build them either. Treat the Docker path as unverified until you run it. The frontend's standalone output (what the image runs) was verified directly with `node server.js`.
+Web: http://localhost:3000 · API docs: http://127.0.0.1:8000/docs (the API port is bound to loopback; browsers use the web container's `/api/v1` proxy).
+
+**Verified** (Docker Desktop on Windows/WSL2, default `.env` with `EMBEDDING_PROVIDER=local-hash`): both images build, the backend entrypoint runs `alembic upgrade head`, all healthchecks go green, the frontend reaches the backend through the build-time `BACKEND_URL` rewrite, and sign-up → connect `expressjs/express` → index → chat over SSE works at http://localhost:3000. Not verified: other platforms/registries, and the sentence-transformers provider *inside* the image (it is not installed in the default image; see [docs/deployment.md](docs/deployment.md)). Behind the compose proxy all users currently share one rate-limit bucket (documented there).
 
 ## 13. Testing
 
 ```bash
-cd backend && pytest -q                # 154 tests, real Postgres+pgvector, real Alembic migrations
+cd backend && pytest -q                # 166 tests, real Postgres+pgvector, real Alembic migrations
 cd backend && ruff check . && ruff format --check . && mypy app
-cd frontend && npm run lint && npm run typecheck && npm test      # Vitest + Testing Library
-cd frontend && npm run build && npx playwright test                # E2E against the QA harness (see above)
+cd frontend && npm run lint && npm run typecheck && npm test      # Vitest + Testing Library (51 tests)
+cd frontend && npm run build && npx playwright test                # E2E (3 tests) against the QA harness (see above)
 ```
 
-Backend tests need a database named `devmind_test` (`TEST_DATABASE_URL`). GitHub is mocked with `respx`; LLM calls use a scripted fake client. Last local results are in the final report / `docs/evaluation.md`.
+Backend tests need a database named `devmind_test` (`TEST_DATABASE_URL`). GitHub is mocked with `respx`; LLM calls in tests use a scripted fake client (plus `respx`-mocked provider responses for the OpenAI-compatible client). The same checks were run on Windows 11 / Python 3.13 / Node 22 on 2026-12-11: all green (see [docs/evaluation.md](docs/evaluation.md) for the evaluation runs). The GitHub Actions workflow itself has **not** been run on GitHub (the push was rejected, see Limitations); its steps were executed locally.
 
 ## 14. Evaluation
 
@@ -162,16 +164,17 @@ Ownership checks on every resource (404, not 403), strict GitHub URL parsing (SS
 ## 16. Limitations
 
 - Public GitHub repositories only; GitHub is accessed unauthenticated unless `GITHUB_TOKEN` is set (60 requests/h otherwise).
-- **The live GitHub API path (metadata, tree, issues) was never exercised against real github.com in development** (the sandbox returned 403 for `api.github.com`); it is tested with mocked responses. Raw file download from `raw.githubusercontent.com` was verified live.
+- The live GitHub path (metadata, tree, raw files, issues list/detail, re-index with unchanged files skipped) **was exercised against real github.com** (expressjs/express, pallets/itsdangerous, octocat/Hello-World) on 2026-12-11. The GitHub rate-limit message was verified against the mocked client only unless noted in [docs/evaluation.md](docs/evaluation.md).
 - Only the default branch's head at connect/re-index time is indexed; no incremental webhooks.
 - Languages with symbol-level parsing: Python, JavaScript, TypeScript/TSX, Java. Other text files get line-window/Markdown chunking.
-- Default embeddings are lexical hashes, not semantic. Semantic search requires configuring OpenAI-compatible or sentence-transformers embeddings (not tested here).
-- No LLM was available during development: generated-answer quality, root-cause quality and patch quality are **unmeasured**. Extractive mode is a retrieval display, not an explanation.
+- Default embeddings are lexical hashes, not semantic. Semantic search needs `EMBEDDING_PROVIDER=sentence-transformers` (verified on the host with `all-MiniLM-L6-v2`; not in the default Docker image) or an OpenAI-compatible embedding endpoint (**not tested**: no key was available).
+- One real LLM was tested: Groq `openai/gpt-oss-120b` (free tier, 8000 tokens/min, which needs `CONTEXT_MAX_CHARS≈10000`). Other providers/models are untested; model-specific citation drift (`【S1】`, `[S1†36-38]`) was found and handled, others may exist. Answer quality beyond the small author-written datasets is unmeasured.
 - The embedding dimension is fixed at 384 by migration `0001`.
-- Indexing and investigations run as in-process background tasks; there is no separate worker or durable queue. After a restart, interrupted indexing jobs are re-queued and interrupted investigations are marked failed (not resumed).
-- Rate limiter is in-memory (per process).
-- Large repositories are truncated at configured limits and flagged "Partial".
-- Small, local evaluation sets; see above.
+- Indexing and investigations run as in-process background tasks; there is no separate worker or durable queue. After a restart, interrupted indexing jobs are re-queued and interrupted investigations are marked failed (not resumed). "Cancel indexing" only works on the process running the job.
+- Rate limiter is in-memory (per process); behind the bundled Docker proxy all users share one bucket.
+- Large repositories are truncated at configured limits and flagged "Partial" (verified with `MAX_REPO_FILES=40` on Express). The file tree API is not paginated (bounded by `MAX_REPO_FILES`, default 3000).
+- No cross-encoder reranker was added: the existing heuristic reranker was not compared against one.
+- Small, author-written evaluation sets; see above. The GitHub Actions workflow has not been observed running on GitHub.
 
 ## 17. Future enhancements
 
