@@ -1,0 +1,225 @@
+\documentclass[10pt,a4paper]{article}
+
+%==================================================
+% Packages
+%==================================================
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[
+    left=0.45in,
+    right=0.45in,
+    top=0.3in,
+    bottom=0.3in
+]{geometry}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+% ATS: make the PDF text layer clean and copy/paste-able
+\input{glyphtounicode}
+\pdfgentounicode=1
+
+\hypersetup{
+    colorlinks=true,
+    urlcolor=blue!70!black,
+    pdftitle={Atharva Gujarathi - Resume},
+    pdfauthor={Atharva Gujarathi}
+}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\raggedbottom
+\raggedright
+
+%==================================================
+% Section formatting (plain text headings, standard names)
+%==================================================
+\titleformat{\section}
+    {\large\bfseries}
+    {}{0em}{\MakeUppercase}
+    [\vspace{-3pt}\titlerule]
+
+\titlespacing*{\section}{0pt}{5pt}{2pt}
+
+\setlist[itemize]{
+    leftmargin=0.18in,
+    label=\textbullet,
+    itemsep=0.5pt,
+    topsep=1pt,
+    parsep=0pt,
+    partopsep=0pt
+}
+
+\begin{document}
+
+%==================================================
+% Header
+%==================================================
+\begin{center}
+{\LARGE \textbf{Atharva Gujarathi}}\\[4pt]
+Pune, Maharashtra, India
+$|$ \href{mailto:atharvagujarathi0405@gmail.com}{atharvagujarathi0405@gmail.com}
+$|$ +91 9422091025\\[1pt]
+\href{https://atharva-gujarathi.netlify.app/}{atharva-gujarathi.netlify.app}
+$|$ \href{https://www.linkedin.com/in/atharva-gujarathi-068164289/}{linkedin.com/in/atharva-gujarathi-068164289}
+$|$ \href{https://github.com/AtharvaG04}{github.com/AtharvaG04}
+\end{center}
+
+%==================================================
+% Summary
+%==================================================
+\section*{Summary}
+
+Computer Engineering student (B.Tech, graduating 2027, CGPA 8.93/10) and
+Python backend and AI developer, building LLM-powered applications,
+retrieval-augmented generation (RAG) systems, and voice AI with FastAPI,
+LangChain, and PostgreSQL. Built DevMind, a repository-intelligence
+platform that raised hybrid retrieval Recall@5 from 0.86 to 0.95 on a
+small evaluation set, and delivered production websites as a freelance
+full-stack developer. Seeking AI/ML or backend software engineering
+internship and entry-level roles.
+
+%==================================================
+% Technical Skills
+%==================================================
+\section*{Technical Skills}
+
+\textbf{Languages:} Python, Java, SQL, JavaScript, TypeScript \\
+\textbf{AI / GenAI:} LLMs, RAG, LangChain, Prompt Engineering, Embeddings,
+Vector Search, OpenAI API, Whisper \\
+\textbf{Backend \& APIs:} FastAPI, Node.js, Express.js, REST APIs \\
+\textbf{Databases:} PostgreSQL (pgvector), MongoDB, MySQL, ChromaDB \\
+\textbf{Frontend:} React.js, Next.js, Tailwind CSS \\
+\textbf{Tools \& DevOps:} Git, GitHub, Docker, GitHub Actions, AWS, Pytest
+
+%==================================================
+% Experience
+%==================================================
+\section*{Experience}
+
+\textbf{Freelance Full-Stack Developer}, Website Vikreta
+\hfill
+\textit{2026 -- Present}
+
+\begin{itemize}
+    \item Built and deployed a production website for MV Custom
+    Builders (New Jersey) using Next.js, Tailwind CSS, and shadcn/ui;
+    integrated Google Analytics 4 and EmailJS for lead capture.
+
+    \item Translated client requirements and Figma designs into
+    responsive components, using Claude Code and Figma MCP as
+    development aids while reviewing generated code, debugging, and
+    testing changes.
+
+    \item Currently developing a website for Smart Physio+ (Pune),
+    incorporating local SEO considerations into the site structure.
+\end{itemize}
+
+\textbf{Software Developer}, Factorial24 (AI Nurse Shift Scheduling System)
+\hfill
+\textit{Industry Project}
+
+\begin{itemize}
+    \item Developed backend services, REST APIs, and MongoDB data
+    models for nurses, departments, shifts, and schedules.
+
+    \item Implemented rule-based scheduling logic using staff
+    availability, qualifications, workload, and staffing constraints.
+\end{itemize}
+
+\textbf{Open-Source Contributor}, PromptSikho (AI Requirement Compiler)
+\hfill
+\textit{Open Source}
+
+\begin{itemize}
+    \item Contributed React/TypeScript frontend features and OpenAI
+    API integrations that convert software requirements into
+    structured development prompts.
+
+    \item Debugged an existing codebase and collaborated through
+    GitHub pull requests and code reviews.
+\end{itemize}
+
+%==================================================
+% Projects
+%==================================================
+\section*{Projects}
+
+\textbf{DevMind: AI Repository Intelligence Platform}
+\hfill
+\textit{Python, FastAPI, PostgreSQL, Next.js, Docker}
+
+\begin{itemize}
+    \item Built a platform that indexes public GitHub repositories
+    and answers code questions with file and line citations, validating
+    cited paths, symbols, and line ranges against indexed data.
+
+    \item Implemented AST-based function-level chunking and hybrid
+    vector and keyword retrieval with reciprocal-rank fusion and
+    reranking, improving Recall@5 from 0.86 to 0.95 on a small
+    author-written Express.js evaluation set.
+
+    \item Added GitHub issue investigation that produces
+    evidence-backed root-cause hypotheses, suggested tests, and
+    proposed diffs (never auto-applied), with prompt-injection
+    defences, secret redaction, and encrypted per-user LLM keys.
+
+    \item Wrote 166 backend, 51 frontend, and 3 end-to-end tests;
+    verified with Docker Compose and GitHub Actions.
+\end{itemize}
+
+\textbf{Aang: AI Meeting Intelligence Platform}
+\hfill
+\textit{Python, FastAPI, Whisper, LangChain, ChromaDB}
+
+\begin{itemize}
+    \item Built an AI meeting assistant that transcribes audio,
+    generates summaries and action items, and answers questions
+    over meeting transcripts.
+
+    \item Developed a RAG pipeline with transcript chunking,
+    embeddings, ChromaDB vector storage, and semantic retrieval,
+    indexing 181+ transcript chunks at roughly 30 ms average
+    retrieval latency.
+\end{itemize}
+
+\textbf{KisaanDost: Voice-First AI Assistant for Farmers}
+\hfill
+\textit{Speech AI (ASR, TTS)}
+
+\begin{itemize}
+    \item Developing a voice-first agricultural assistant for
+    Varhadi-speaking farmers in Vidarbha, so users can ask questions
+    by speech instead of text.
+
+    \item Compared Sarvam AI, AI4Bharat Indic-TTS, and XTTS-v2 for
+    dialect-focused text-to-speech and fine-tuning, alongside the ASR
+    pipeline; scoped the assistant with teammates and a faculty guide.
+\end{itemize}
+
+%==================================================
+% Education
+%==================================================
+\section*{Education}
+
+\textbf{Vishwakarma Institute of Information Technology (VIIT), Pune}
+\hfill
+\textit{2023 -- 2027}\\
+B.Tech in Computer Engineering
+\hfill
+CGPA: 8.93/10 \quad $|$ \quad HSC: 86\% \quad $|$ \quad SSC: 94.20\%
+
+%==================================================
+% Certifications & Leadership
+%==================================================
+\section*{Certifications \& Leadership}
+
+\textbf{Certifications:} IBM Full Stack Software Developer (Coursera),
+Python Programming (Udemy), AWS Academy Graduate (Credly) \\
+\textbf{Leadership:} Associate Web Developer, CodeChef Club;
+Decoration Head, Annual College Fest; Hackathon Organizer/Coordinator
+
+\end{document}
