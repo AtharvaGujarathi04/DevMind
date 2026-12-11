@@ -32,6 +32,7 @@ async def test_connect_index_and_browse_via_github_mock(client, auth_headers, gh
     assert repo["status"] == "ready", repo["status_message"]
     assert repo["head_sha"] == "a" * 40 and repo["indexed_file_count"] == 10 and repo["symbol_count"] > 10
     assert repo["skip_summary"]["secret_file"] == 2
+    assert repo["embedding_semantic"] is False  # tests run on the lexical local-hash embedder
 
     job = (await client.get(f"/api/v1/repositories/{repo_id}/jobs/latest", headers=auth_headers)).json()
     assert job["status"] == "completed" and job["progress_ratio"] == 1.0 and job["commit_sha"] == "a" * 40
@@ -159,3 +160,36 @@ async def test_restart_recovery_requeues_interrupted_jobs(client, auth_headers, 
     await db.refresh(job)
     assert job.status == "completed" and repo.status == "ready"
     assert (await db.scalar(select(IndexingJob).where(IndexingJob.id == job.id))).phase == "done"
+
+
+async def test_cancel_indexing(client, auth_headers, other_auth_headers, gh, fixture_repo, db):
+    import asyncio
+
+    from app.models import IndexingJob
+    from app.services.ingestion.source import LocalDirSource
+
+    started = asyncio.Event()
+
+    class BlockedSource(LocalDirSource):
+        async def fetch_meta(self):
+            started.set()
+            await asyncio.Event().wait()  # never finishes; only cancellation ends it
+
+    worker.set_source_factory(lambda r: BlockedSource(fixture_repo))
+    mock_github_repo(gh, "acme", "shopdemo", read_tree(fixture_repo))
+    r = await _connect(client, auth_headers)
+    repo_id = r.json()["repository"]["id"]
+    await asyncio.wait_for(started.wait(), 10)
+
+    assert (await client.post(f"/api/v1/repositories/{repo_id}/cancel", headers=other_auth_headers)).status_code == 404
+    c = await client.post(f"/api/v1/repositories/{repo_id}/cancel", headers=auth_headers)
+    assert c.status_code == 202
+    await worker.drain()
+
+    job = await db.scalar(select(IndexingJob).where(IndexingJob.repository_id == repo_id))
+    await db.refresh(job)
+    repo = (await client.get(f"/api/v1/repositories/{repo_id}", headers=auth_headers)).json()
+    assert job.status == "cancelled" and job.finished_at is not None
+    assert repo["status"] == "failed" and "cancelled" in repo["status_message"]
+    # nothing left to cancel
+    assert (await client.post(f"/api/v1/repositories/{repo_id}/cancel", headers=auth_headers)).status_code == 409

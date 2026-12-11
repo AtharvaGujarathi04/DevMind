@@ -37,6 +37,7 @@ class RepositoryOut(BaseModel):
     is_truncated: bool
     embedding_model: str | None
     embedding_dimensions: int | None
+    embedding_semantic: bool | None
     last_indexed_at: datetime | None
     created_at: datetime
 

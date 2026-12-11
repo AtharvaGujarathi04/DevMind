@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { mutate } from "swr";
 import { AlertTriangle, Bug, Code2, ExternalLink, MessageSquare, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api";
@@ -22,6 +22,21 @@ export default function RepoLayout({ children }: { children: ReactNode }) {
   const { data: repo, error, isLoading } = useRepository(id);
   const indexing = repo?.status === "pending" || repo?.status === "indexing";
   const { data: job } = useLatestJob(id, !!indexing);
+
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  async function cancelIndexing() {
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      await api.repos.cancel(id);
+      await mutate(["repo", id]);
+    } catch (e) {
+      setCancelError(e instanceof Error ? e.message : "Could not cancel");
+    } finally {
+      setCancelling(false);
+    }
+  }
 
   // refresh sidebar/list caches when indexing completes
   useEffect(() => {
@@ -55,6 +70,11 @@ export default function RepoLayout({ children }: { children: ReactNode }) {
             <a href={repo.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground" aria-label="Open on GitHub"><ExternalLink className="size-3" />GitHub</a>
             <span className="text-[12px] text-muted-foreground">{repo.default_branch}{repo.head_sha ? ` @ ${shortSha(repo.head_sha)}` : ""}</span>
             {ready && <span className="text-[12px] text-muted-foreground">{formatNumber(repo.indexed_file_count)} files · {formatNumber(repo.symbol_count)} symbols · {formatNumber(repo.chunk_count)} chunks · indexed {timeAgo(repo.last_indexed_at)}</span>}
+            {ready && repo.embedding_model && (
+              <span title={repo.embedding_model} className={cn("inline-flex items-center rounded border px-1.5 py-0.5 text-[11px]", repo.embedding_semantic === false ? "border-warning/40 text-warning" : "text-muted-foreground")}>
+                {repo.embedding_semantic === true ? "Semantic: yes" : repo.embedding_semantic === false ? "Semantic: no (lexical dev embeddings)" : "Semantic: unknown"} · {repo.embedding_model.split("/").pop()}
+              </span>
+            )}
             {ready && (
               <Button variant="ghost" size="sm" className="ml-auto h-7" onClick={async () => { await api.repos.reindex(repo.id); await mutate(["repo", repo.id]); }}><RefreshCw />Re-index</Button>
             )}
@@ -79,6 +99,10 @@ export default function RepoLayout({ children }: { children: ReactNode }) {
               {job && job.files_total > 0 && <span className="tabular-nums text-muted-foreground">{job.files_done}/{job.files_total} files{job.chunks_total > 0 ? ` · ${job.chunks_embedded + job.chunks_reused}/${job.chunks_total} chunks` : ""}</span>}
             </div>
             <Progress value={job?.progress_ratio ?? 0} label="Indexing progress" />
+            <div className="mt-2 flex items-center gap-2">
+              <Button size="sm" variant="secondary" className="h-7" disabled={cancelling} onClick={cancelIndexing}>{cancelling ? "Cancelling…" : "Cancel indexing"}</Button>
+              {cancelError && <span role="alert" className="text-[12px] text-destructive">{cancelError}</span>}
+            </div>
           </div>
         )}
         {repo.status === "failed" && (

@@ -1,0 +1,21 @@
+{
+  "name": "itsdangerous",
+  "description": "pallets/itsdangerous (Python) pinned at commit 672971d66a2ef9f85151e53283113f33d642dabd. A second, smaller dataset in a different language and domain, added so results are less specific to Express. Expected files/symbols/keywords were written by the system's author after reading the source: NOT independent, NOT blind.",
+  "repository": "https://github.com/pallets/itsdangerous",
+  "commit": "672971d66a2ef9f85151e53283113f33d642dabd",
+  "questions": [
+    {"id": "i01", "question": "How is the signing key derived from the secret key and salt?", "expected_files": ["src/itsdangerous/signer.py"], "expected_symbols": ["derive_key"], "expected_keywords": ["derive_key", "hmac"]},
+    {"id": "i02", "question": "How does a Signer verify that a signature is valid?", "expected_files": ["src/itsdangerous/signer.py"], "expected_symbols": ["verify_signature", "unsign"], "expected_keywords": ["BadSignature"]},
+    {"id": "i03", "question": "What happens when a signed value is older than max_age?", "expected_files": ["src/itsdangerous/timed.py"], "expected_symbols": ["unsign"], "expected_keywords": ["SignatureExpired", "max_age"]},
+    {"id": "i04", "question": "How does the timestamp signer attach a timestamp to a value?", "expected_files": ["src/itsdangerous/timed.py"], "expected_symbols": ["sign", "get_timestamp"], "expected_keywords": ["timestamp"]},
+    {"id": "i05", "question": "How does the URL safe serializer shorten the payload with compression?", "expected_files": ["src/itsdangerous/url_safe.py"], "expected_symbols": ["dump_payload"], "expected_keywords": ["zlib", "base64"]},
+    {"id": "i06", "question": "What error is raised if the payload cannot be decoded after the signature is checked?", "expected_files": ["src/itsdangerous/exc.py", "src/itsdangerous/serializer.py"], "expected_symbols": ["BadPayload", "load_payload"], "expected_keywords": ["BadPayload"]},
+    {"id": "i07", "question": "How does the serializer support rotating secret keys?", "expected_files": ["src/itsdangerous/serializer.py", "src/itsdangerous/signer.py"], "expected_symbols": ["iter_unsigners", "secret_keys"], "expected_keywords": ["secret_keys"]},
+    {"id": "i08", "question": "How does the serializer turn an object into a signed string?", "expected_files": ["src/itsdangerous/serializer.py"], "expected_symbols": ["dumps", "dump_payload"], "expected_keywords": ["dumps"]},
+    {"id": "i09", "question": "How can I read the payload of a token without trusting its signature?", "expected_files": ["src/itsdangerous/serializer.py"], "expected_symbols": ["loads_unsafe"], "expected_keywords": ["loads_unsafe"]},
+    {"id": "i10", "question": "How is data base64 encoded and decoded for URLs?", "expected_files": ["src/itsdangerous/encoding.py"], "expected_symbols": ["base64_encode", "base64_decode"], "expected_keywords": ["base64"]},
+    {"id": "i11", "question": "Which HMAC digest is used by default to sign values?", "expected_files": ["src/itsdangerous/signer.py"], "expected_symbols": ["HMACAlgorithm", "_lazy_sha1"], "expected_keywords": ["sha1"]},
+    {"id": "i12", "question": "How does the exception hierarchy distinguish bad signatures from bad time signatures?", "expected_files": ["src/itsdangerous/exc.py"], "expected_symbols": ["BadTimeSignature", "BadSignature", "SignatureExpired"], "expected_keywords": ["BadTimeSignature"]},
+    {"id": "i13", "question": "Where do tests check that tampered signatures are rejected?", "expected_files": ["tests/test_itsdangerous/test_signer.py"], "expected_symbols": [], "expected_keywords": ["BadSignature"]}
+  ]
+}
