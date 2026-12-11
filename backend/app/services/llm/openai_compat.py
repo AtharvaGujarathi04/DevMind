@@ -110,22 +110,33 @@ class OpenAICompatClient:
 
     async def stream(self, messages, *, max_tokens=None, temperature=None) -> AsyncIterator[str]:
         payload = self._payload(messages, json_mode=False, max_tokens=max_tokens, temperature=temperature, stream=True)
-        try:
-            async with self._client.stream("POST", "/chat/completions", json=payload) as r:
-                if r.status_code != 200:
-                    await r.aread()
-                    raise self._error(r)
-                async for line in r.aiter_lines():
-                    if not line.startswith("data:"):
-                        continue
-                    data = line[5:].strip()
-                    if data == "[DONE]":
-                        return
-                    try:
-                        delta = json.loads(data)["choices"][0]["delta"].get("content")
-                    except (ValueError, KeyError, IndexError):
-                        continue
-                    if delta:
-                        yield delta
-        except (httpx.TimeoutException, httpx.TransportError) as exc:
-            raise UpstreamError(f"LLM stream interrupted ({type(exc).__name__})") from exc
+        for attempt in range(self._s.llm_max_retries + 1):
+            started = False  # once a token has been yielded the stream is no longer retryable
+            try:
+                async with self._client.stream("POST", "/chat/completions", json=payload) as r:
+                    if r.status_code != 200:
+                        await r.aread()
+                        err = self._error(r)
+                        if r.status_code in (429, 500, 502, 503, 504) and attempt < self._s.llm_max_retries:
+                            await asyncio.sleep(self._backoff(attempt, r))
+                            continue
+                        raise err
+                    async for line in r.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        data = line[5:].strip()
+                        if data == "[DONE]":
+                            return
+                        try:
+                            delta = json.loads(data)["choices"][0]["delta"].get("content")
+                        except (ValueError, KeyError, IndexError):
+                            logger.warning("Skipping malformed LLM stream chunk")
+                            continue
+                        if delta:
+                            started = True
+                            yield delta
+                    return
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                if started or attempt >= self._s.llm_max_retries:
+                    raise UpstreamError(f"LLM stream interrupted ({type(exc).__name__})") from exc
+                await asyncio.sleep(self._backoff(attempt, None))

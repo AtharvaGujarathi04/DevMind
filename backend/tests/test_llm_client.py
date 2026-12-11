@@ -74,3 +74,32 @@ async def test_413_tells_the_operator_what_to_lower():
         with pytest.raises(UpstreamError, match="CONTEXT_MAX_CHARS"):
             await client.complete([{"role": "user", "content": "x"}])
     await client.aclose()
+
+
+def _sse(*chunks):
+    body = "".join(f'data: {{"choices":[{{"delta":{{"content":"{c}"}}}}]}}\n\n' for c in chunks) + "data: [DONE]\n\n"
+    return httpx.Response(200, content=body, headers={"content-type": "text/event-stream"})
+
+
+async def test_stream_retries_429_before_first_token(sleeps):
+    client = OpenAICompatClient("groq", "k")
+    with respx.mock:
+        respx.post(URL).mock(
+            side_effect=[
+                httpx.Response(429, headers={"retry-after": "3"}, json={"error": {"message": "TPM"}}),
+                _sse("a", "b"),
+            ]
+        )
+        out = [t async for t in client.stream([{"role": "user", "content": "x"}])]
+    await client.aclose()
+    assert out == ["a", "b"] and sleeps == [3.5]
+
+
+async def test_stream_gives_up_after_retries(sleeps):
+    client = OpenAICompatClient("groq", "k")
+    with respx.mock:
+        respx.post(URL).respond(429, json={"error": {"message": "tokens per minute"}})
+        with pytest.raises(UpstreamError, match="tokens per minute"):
+            _ = [t async for t in client.stream([{"role": "user", "content": "x"}])]
+    await client.aclose()
+    assert len(sleeps) == 2
