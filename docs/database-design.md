@@ -1,6 +1,6 @@
 # Database design
 
-PostgreSQL 16 with the `vector` extension. Schema is created by Alembic migration `0001_initial_schema` (hand-edited for the extension, HNSW index, generated column and partial unique index). The test suite builds its schema from the real migration, not `create_all`.
+PostgreSQL 16 with the `vector` extension. Schema is created by Alembic migration `0001_initial_schema` (hand-edited for the extension, HNSW index, generated column and partial unique index); `0002` adds `repositories.embedding_semantic` (nullable boolean: whether the embedder used for the index is a semantic model). The test suite builds its schema from the real migration, not `create_all`.
 
 ```mermaid
 erDiagram

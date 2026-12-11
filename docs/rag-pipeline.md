@@ -50,7 +50,7 @@ A numbered gutter makes line references easy to quote. Text that looks like deli
 
 After generation, deterministically:
 
-1. Every `[S#]` must exist in this turn's sources; others are **removed** from the text and reported.
+1. Every `[S#]` must exist in this turn's sources; others are **removed** from the text and reported. Real models drift from the requested `[S1]` form, so the parser also accepts fullwidth brackets (`【S1】`) and a line-range suffix (`[S1†36-38]`, `[S1:36-38]`); these are normalised to `[S1]` (the range is dropped). Found with `openai/gpt-oss-120b`, not hypothetical. The LLM client additionally maps typographic look-alikes (non-breaking hyphen, narrow/no-break space, zero-width characters) to ASCII.
 2. File paths mentioned in prose are checked against `repository_files` ("unverified path" warning).
 3. `path:line[-line]` references are checked against the file's real line count, and against the retrieved ranges (a real but unretrieved range gets a warning).
 4. Backticked identifiers are checked against `code_symbols` and the context text.

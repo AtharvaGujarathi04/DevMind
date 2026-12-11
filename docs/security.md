@@ -35,6 +35,6 @@ Proposed patches and tests are text. The backend never writes them to a reposito
 - No email verification or password reset; no MFA or OAuth.
 - Rate limiter is per process and in memory; no account lockout. Behind the bundled Docker setup all users share one bucket (the peer is the web container), see [deployment.md](deployment.md#scaling-out).
 - JWTs cannot be revoked server-side before expiry (logout clears the cookie only).
-- Docker images were not built or scanned in development (no daemon available); dependency audit (`pip-audit`, `npm audit`) is not part of CI.
+- Docker images were built and run (see [deployment.md](deployment.md)) but not scanned for vulnerabilities. `pip-audit` (requirements.txt) and `npm audit` were clean on 2026-12-11 (the `npm audit` postcss advisory in Next 15 was cleared with an `overrides` entry); both run in CI as **non-blocking** steps.
 - Secret redaction is heuristic (see above).
 - No CSP header beyond what Next.js sets by default.
