@@ -166,7 +166,7 @@ Ownership checks on every resource (404, not 403), strict GitHub URL parsing (SS
 ## 16. Limitations
 
 - Public GitHub repositories only; GitHub is accessed unauthenticated unless `GITHUB_TOKEN` is set (60 requests/h otherwise).
-- The live GitHub path (metadata, tree, raw files, issues list/detail, re-index with unchanged files skipped) **was exercised against real github.com** (expressjs/express, pallets/itsdangerous, octocat/Hello-World) on 2026-12-11. The GitHub rate-limit message was verified against the mocked client only unless noted in [docs/evaluation.md](docs/evaluation.md).
+- The live GitHub path (metadata, tree, raw files, issues list/detail, re-index with unchanged files skipped) **was exercised against real github.com** (expressjs/express, pallets/itsdangerous, octocat/Hello-World) on 2026-12-11. The rate-limit path was also verified live: after exhausting the unauthenticated quota, connecting returned HTTP 429 `github_rate_limited` with the real reset time. Repository delete (204, then 404) was verified too. The *authenticated* path (`GITHUB_TOKEN`) was not exercised: no token was provided.
 - Only the default branch's head at connect/re-index time is indexed; no incremental webhooks.
 - Languages with symbol-level parsing: Python, JavaScript, TypeScript/TSX, Java. Other text files get line-window/Markdown chunking.
 - Default embeddings are lexical hashes, not semantic. Semantic search needs `EMBEDDING_PROVIDER=sentence-transformers` (verified on the host with `all-MiniLM-L6-v2`; not in the default Docker image) or an OpenAI-compatible embedding endpoint (**not tested**: no key was available).
