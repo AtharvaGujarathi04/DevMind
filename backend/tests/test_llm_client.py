@@ -65,3 +65,12 @@ async def test_429_error_carries_provider_reason(sleeps):
             await client.complete([{"role": "user", "content": "x"}])
     await client.aclose()
     assert len(sleeps) == 2  # llm_max_retries=2 -> two waits, then the error is raised
+
+
+async def test_413_tells_the_operator_what_to_lower():
+    client = OpenAICompatClient("groq", "k")
+    with respx.mock:
+        respx.post(URL).respond(413, json={"error": {"message": "Request too large (TPM 8000)"}})
+        with pytest.raises(UpstreamError, match="CONTEXT_MAX_CHARS"):
+            await client.complete([{"role": "user", "content": "x"}])
+    await client.aclose()

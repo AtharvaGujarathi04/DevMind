@@ -59,6 +59,11 @@ class OpenAICompatClient:
             pass
         if resp.status_code in (401, 403):
             return UpstreamError("The LLM provider rejected the API key. Check it in Settings.")
+        if resp.status_code == 413:
+            return UpstreamError(
+                "The request is larger than this LLM provider/model accepts (often a per-minute token cap on a free tier)"
+                f"{': ' + detail[:200] if detail else ''}. Lower CONTEXT_MAX_CHARS or LLM_MAX_OUTPUT_TOKENS."
+            )
         if resp.status_code == 429:
             return UpstreamError(
                 "The LLM provider rate-limited the request"
