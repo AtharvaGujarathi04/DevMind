@@ -5,7 +5,7 @@
 %==================================================
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage{lmodern}
+\usepackage{mathptmx} % Times, the standard CV typeface
 \usepackage[
     left=0.45in,
     right=0.45in,
@@ -46,14 +46,17 @@
 
 \setlist[itemize]{
     leftmargin=0.18in,
-    label=\textbullet,
+    label={--},
     itemsep=0.5pt,
     topsep=1pt,
     parsep=0pt,
     partopsep=0pt
 }
 
+\renewcommand{\normalsize}{\fontsize{10.5pt}{12.3pt}\selectfont}
+
 \begin{document}
+\normalsize
 
 %==================================================
 % Header
@@ -210,7 +213,16 @@ Vector Search, OpenAI API, Whisper \\
 \textit{2023 -- 2027}\\
 B.Tech in Computer Engineering
 \hfill
-CGPA: 8.93/10 \quad $|$ \quad HSC: 86\% \quad $|$ \quad SSC: 94.20\%
+CGPA: 8.93/10
+
+\vspace{3pt}
+\textbf{Shri. A. K. National Highschool and Junior College, Khamgaon}\\
+Higher Secondary Certificate (HSC)
+\hfill
+86\%\\
+Secondary School Certificate (SSC)
+\hfill
+94.20\%
 
 %==================================================
 % Certifications & Leadership
