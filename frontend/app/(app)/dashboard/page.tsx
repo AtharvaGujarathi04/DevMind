@@ -53,7 +53,7 @@ export default function DashboardPage() {
         )}
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader><CardTitle>Repositories</CardTitle><Link href="/repositories" className="text-[12px] text-primary hover:underline">View all</Link></CardHeader>
           <CardContent className="p-0">

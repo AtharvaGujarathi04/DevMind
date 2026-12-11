@@ -58,7 +58,7 @@ export default function Landing() {
         <section className="mx-auto max-w-6xl px-4 pb-16" aria-labelledby="screens-h">
           <h2 id="screens-h" className="sr-only">Product screenshots</h2>
           <p className="mb-3 text-center text-[12px] text-muted-foreground">Real screenshots from a local run, without an LLM configured (extractive mode): Explorer and Chat index the open-source Express.js repository; the investigation uses the bundled sample repository and a sample issue. With an LLM key, answers, root-cause hypotheses and patch proposals are generated.</p>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-3">
             {SCREENS.map((s) => (
               <figure key={s.src} className="overflow-hidden rounded-lg border bg-surface">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -72,7 +72,7 @@ export default function Landing() {
         <section className="mx-auto max-w-6xl px-4 py-12" aria-labelledby="features-h">
           <h2 id="features-h" className="text-center text-2xl font-semibold tracking-tight">Built to be trusted</h2>
           <p className="mx-auto mt-2 max-w-xl text-center text-[14px] text-muted-foreground">Every claim is tied to retrieved code, and every limit is stated.</p>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map(({ icon: Icon, title, body }) => (
               <div key={title} className="rounded-lg border bg-surface p-5">
                 <span className="mb-3 flex size-9 items-center justify-center rounded-md bg-primary/10 text-primary"><Icon className="size-4" aria-hidden /></span>
@@ -86,7 +86,7 @@ export default function Landing() {
         <section className="border-y bg-surface" aria-labelledby="how-h">
           <div className="mx-auto max-w-6xl px-4 py-14">
             <h2 id="how-h" className="text-center text-2xl font-semibold tracking-tight">How it works</h2>
-            <ol className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <ol className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {STEPS.map(([t, d], i) => (
                 <li key={t} className="relative">
                   <span className="mb-2 flex size-7 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-[12px] font-semibold text-primary">{i + 1}</span>
