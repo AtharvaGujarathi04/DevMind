@@ -33,7 +33,7 @@ Proposed patches and tests are text. The backend never writes them to a reposito
 
 ## Known gaps
 - No email verification or password reset; no MFA or OAuth.
-- Rate limiter is per process and in memory; no account lockout.
+- Rate limiter is per process and in memory; no account lockout. Behind the bundled Docker setup all users share one bucket (the peer is the web container), see [deployment.md](deployment.md#scaling-out).
 - JWTs cannot be revoked server-side before expiry (logout clears the cookie only).
 - Docker images were not built or scanned in development (no daemon available); dependency audit (`pip-audit`, `npm audit`) is not part of CI.
 - Secret redaction is heuristic (see above).
