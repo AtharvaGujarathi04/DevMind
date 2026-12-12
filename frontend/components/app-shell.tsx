@@ -76,6 +76,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   return (
     <div className="flex h-screen overflow-hidden">
+      <a href="#main" className="sr-only z-50 rounded bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:absolute focus:left-2 focus:top-2">Skip to content</a>
       <aside className="hidden w-56 shrink-0 flex-col border-r bg-surface md:flex">
         <div className="flex h-12 items-center px-4"><Link href="/dashboard" aria-label="DevMind"><Logo /></Link></div>
         <SidebarNav />
@@ -119,7 +120,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </DropdownMenu>
           </div>
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+        <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto focus:outline-none">{children}</main>
       </div>
     </div>
   );

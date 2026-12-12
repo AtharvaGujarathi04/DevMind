@@ -1,7 +1,7 @@
 # Runtime dependencies (pinned to the versions the test-suite and evaluation were run with).
 fastapi==0.165.1
 uvicorn[standard]==0.55.0
-SQLAlchemy==2.1.9
+SQLAlchemy[asyncio]==2.1.9
 asyncpg==0.32.0
 alembic==1.20.1
 pgvector==0.5.1

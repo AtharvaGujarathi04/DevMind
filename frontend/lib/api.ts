@@ -67,6 +67,7 @@ export const api = {
     get: (id: string) => request<Repository>(`/repositories/${id}`),
     connect: (url: string) => request<ConnectResponse>("/repositories", { method: "POST", json: { url } }),
     remove: (id: string) => request<void>(`/repositories/${id}`, { method: "DELETE" }),
+    cancel: (id: string) => request<IndexingJob>(`/repositories/${id}/cancel`, { method: "POST" }),
     reindex: (id: string) => request<IndexingJob>(`/repositories/${id}/reindex`, { method: "POST" }),
     latestJob: (id: string) => request<IndexingJob>(`/repositories/${id}/jobs/latest`),
     tree: (id: string) => request<FileEntry[]>(`/repositories/${id}/tree`),

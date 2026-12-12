@@ -20,7 +20,7 @@ from app.schemas.search import SearchRequest, SearchResponse
 from app.services import repositories as repo_service
 from app.services.embeddings.providers import get_embedding_provider
 from app.services.github.client import GitHubClient
-from app.services.ingestion.worker import enqueue_indexing
+from app.services.ingestion.worker import cancel_indexing, enqueue_indexing
 from app.services.retrieval.query import preprocess_query
 from app.services.retrieval.search import hybrid_search
 
@@ -78,6 +78,21 @@ async def reindex(repo_id: UUID, user: CurrentUser, session: SessionDep) -> Inde
     job, created = await repo_service.create_or_get_active_job(session, repo)
     if created:
         enqueue_indexing(repo.id, job.id)
+    return job
+
+
+@router.post("/{repo_id}/cancel", response_model=IndexingJobOut, status_code=status.HTTP_202_ACCEPTED)
+async def cancel(repo_id: UUID, user: CurrentUser, session: SessionDep) -> IndexingJob:
+    """Cancel the queued/running indexing job. Only works while the job runs in this API process."""
+    repo = await repo_service.get_owned_repository(session, user, repo_id)
+    job = await session.scalar(
+        select(IndexingJob).where(IndexingJob.repository_id == repo.id, IndexingJob.status.in_(["queued", "running"]))
+    )
+    if job is None:
+        raise ConflictError("There is no active indexing job to cancel")
+    if not await cancel_indexing(job.id):
+        raise ConflictError("The job is not running in this API process (multi-worker setups cannot cancel remotely)")
+    await session.refresh(job)
     return job
 
 

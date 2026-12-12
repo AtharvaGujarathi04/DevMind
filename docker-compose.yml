@@ -25,8 +25,13 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://devmind:${POSTGRES_PASSWORD:-devmind}@db:5432/devmind
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      # Rate limits are keyed by the peer address. Behind the web container (or any proxy) that is the proxy's address,
+      # so all users share one bucket. To key by client instead, set FORWARDED_ALLOW_IPS to the address(es) of YOUR edge
+      # proxy only, and only if that proxy overwrites X-Forwarded-For (see docs/deployment.md).
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
     ports:
-      - "8000:8000"
+      # Loopback only (API docs / debugging). Browsers reach the API through the web container on :3000.
+      - "127.0.0.1:8000:8000"
 
   frontend:
     build:

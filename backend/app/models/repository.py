@@ -58,6 +58,7 @@ class Repository(Base, UUIDPK, Timestamps):
     is_truncated: Mapped[bool] = mapped_column(Boolean, default=False)
     embedding_model: Mapped[str | None] = mapped_column(String(120), nullable=True)
     embedding_dimensions: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    embedding_semantic: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     last_indexed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 

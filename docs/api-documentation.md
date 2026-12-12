@@ -26,9 +26,10 @@ Base path `/api/v1`. Interactive OpenAPI docs: `GET /docs` (Swagger UI) and `/op
 | Route | Notes |
 |---|---|
 | `POST /repositories` `{url}` | Accepts `owner/repo`, `github.com/owner/repo`, or an `https://github.com/...` URL (extra `/tree/…`, `.git` tolerated). **202** `{repository, job, already_connected}`; indexing continues in the background. Errors: 422 invalid URL; GitHub failures are reported with the cause (not found, rate limited → 429 `github_rate_limited`, denied → 502 `upstream_error`; set `GITHUB_TOKEN` to raise limits). |
-| `GET /repositories` · `GET /repositories/{id}` | list / detail incl. counters, `skip_summary`, `language_stats`, `is_truncated`, `status` (`pending|indexing|ready|failed`). |
+| `GET /repositories` · `GET /repositories/{id}` | list / detail incl. counters, `skip_summary`, `language_stats`, `is_truncated`, `status` (`pending|indexing|ready|failed`), `embedding_model`, `embedding_semantic` (`true`/`false`; `null` for repositories indexed before migration 0002). Job `status` is `queued|running|completed|failed|cancelled`. |
 | `DELETE /repositories/{id}` | removes the repository and everything derived from it (204). |
 | `POST /repositories/{id}/reindex` | new job; 409 if one is already active. Unchanged files are skipped. |
+| `POST /repositories/{id}/cancel` | cancels the queued/running job and returns it as `cancelled` once its state is stored (202). 409 if nothing is active, or the job runs in another API process. A repository that was never indexed becomes `failed` ("cancelled"); one with an earlier index stays `ready`. |
 | `GET /repositories/{id}/jobs/latest` | phase, `files_done/files_total`, `chunks_*`, `progress_ratio`, `error`, `report`. |
 | `GET /repositories/{id}/tree` | every known file, including skipped ones with `skip_reason`. |
 | `GET /repositories/{id}/file?path=` | content (null for skipped files), symbols, imports, parse info, `has_redactions`. Content is the **redacted** text that was indexed. |

@@ -24,6 +24,7 @@ from pathlib import Path
 from sqlalchemy import select
 
 from app.core.config import get_settings
+from app.core.errors import UpstreamError
 from app.db.session import dispose_engine, get_sessionmaker
 from app.models import CodeChunk, IndexingJob, Repository, RepositoryFile, User
 from app.services.embeddings.providers import get_embedding_provider
@@ -133,6 +134,18 @@ async def eval_retrieval(repo_id, questions, provider) -> dict:
     return out
 
 
+def _config() -> dict:
+    s = get_settings()
+    return {
+        "retrieval_top_k": s.retrieval_top_k,
+        "retrieval_candidates": s.retrieval_candidates,
+        "retrieval_rerank": s.retrieval_rerank,
+        "context_max_chars": s.context_max_chars,
+        "llm_max_output_tokens": s.llm_max_output_tokens,
+        "llm_temperature": s.llm_temperature,
+    }
+
+
 def _llm_from_env() -> LLMHandle:
     s = get_settings()
     if s.llm_provider != "local" and s.llm_api_key:
@@ -143,7 +156,7 @@ def _llm_from_env() -> LLMHandle:
 
 async def eval_e2e(repo_id, questions, provider) -> dict:
     llm = _llm_from_env()
-    rows, lat = [], []
+    rows, lat, errors = [], [], []
     checked = unsupported = cites = cites_accurate = cites_relevant = 0
     async with get_sessionmaker()() as s:
         repo = await s.get(Repository, repo_id)
@@ -163,9 +176,13 @@ async def eval_e2e(repo_id, questions, provider) -> dict:
         for q in questions:
             t0 = time.perf_counter()
             final = None
-            async for ev in run_rag(s, repo, q["question"], [], llm, provider, stream=False):
-                if ev["type"] == "final":
-                    final = ev
+            try:
+                async for ev in run_rag(s, repo, q["question"], [], llm, provider, stream=False):
+                    if ev["type"] == "final":
+                        final = ev
+            except UpstreamError as exc:  # recorded and excluded from the aggregates, never hidden
+                errors.append({"id": q["id"], "error": exc.message})
+                continue
             assert final
             lat.append((time.perf_counter() - t0) * 1000)
             expected = set(q["expected_files"])
@@ -205,6 +222,8 @@ async def eval_e2e(repo_id, questions, provider) -> dict:
         "citation_accuracy": cites_accurate / cites if cites else None,
         "citation_relevance": cites_relevant / cites if cites else None,
         "citations_total": cites,
+        "questions_answered": len(rows),
+        "questions_failed": errors,
         "unsupported_claim_rate": (unsupported / checked if checked else 0.0) if llm.client else None,
         "answer_keyword_coverage": mean([r["keyword_coverage"] for r in rows if "keyword_coverage" in r])
         if llm.client
@@ -236,7 +255,7 @@ def render_markdown(result: dict) -> str:
         f = lambda x: "not measured" if x is None else f"{x:.2f}"  # noqa: E731
         lines += [
             "",
-            f"End-to-end ({e['mode']}): citation accuracy {f(e['citation_accuracy'])} ({e['citations_total']} citations), citation relevance {f(e['citation_relevance'])}, unsupported-claim rate {f(e['unsupported_claim_rate'])}, answer keyword coverage {f(e['answer_keyword_coverage'])}, latency p50/p95 {e['latency_ms_p50']:.0f}/{e['latency_ms_p95']:.0f} ms.",
+            f"End-to-end ({e['mode']}): citation accuracy {f(e['citation_accuracy'])} ({e['citations_total']} citations; {e['questions_answered']}/{result['questions']} questions answered), citation relevance {f(e['citation_relevance'])}, unsupported-claim rate {f(e['unsupported_claim_rate'])}, answer keyword coverage {f(e['answer_keyword_coverage'])}, latency p50/p95 {e['latency_ms_p50']:.0f}/{e['latency_ms_p95']:.0f} ms.",
         ]
     return "\n".join(lines)
 
@@ -252,6 +271,7 @@ async def main() -> int:
         action="store_true",
         help="also run the full RAG pipeline (uses the configured LLM, else extractive mode)",
     )
+    ap.add_argument("--label", default="", help="suffix for the result file name, e.g. minilm-groq")
     ap.add_argument("--out", type=Path, default=Path(__file__).parent / "results")
     args = ap.parse_args()
 
@@ -284,14 +304,16 @@ async def main() -> int:
             }
         result = {
             "dataset": args.dataset, "questions": len(ds["questions"]), "index": index_info,
-            "embedding": provider.describe(), "environment": {"python": platform.python_version(), "platform": platform.platform(), "date": datetime.now(UTC).isoformat()},
+            "embedding": provider.describe(), "config": _config(), "environment": {"python": platform.python_version(), "platform": platform.platform(), "date": datetime.now(UTC).isoformat()},
             "retrieval": await eval_retrieval(repo_id, ds["questions"], provider),
         }  # fmt: skip
         if args.e2e:
             result["e2e"] = await eval_e2e(repo_id, ds["questions"], provider)
         args.out.mkdir(parents=True, exist_ok=True)
-        path = args.out / f"{args.dataset}-{datetime.now(UTC):%Y%m%dT%H%M%S}.json"
-        path.write_text(json.dumps(result, indent=2))
+        path = (
+            args.out / f"{args.dataset}-{args.label + '-' if args.label else ''}{datetime.now(UTC):%Y%m%dT%H%M%S}.json"
+        )
+        path.write_text(json.dumps(result, indent=2), encoding="utf-8")
         print(render_markdown(result))
         print(f"\nwrote {path}")
         return 0

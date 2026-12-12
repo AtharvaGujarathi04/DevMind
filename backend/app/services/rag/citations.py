@@ -9,7 +9,10 @@ Nothing here trusts the model: validation uses only DB-derived facts and the ret
 import re
 from dataclasses import dataclass, field
 
-REF_GROUP = re.compile(r"\[\s*(S\d+(?:\s*[,;]\s*S\d+)*)\s*\]")
+# Models sometimes drift to fullwidth lenticular brackets (【S1】); accept them and normalise to [S1].
+# Also tolerate "[S1\u202036-38]" / "[S1:36-38]" (a line-range suffix some models add); the range is dropped, the ref is kept.
+_REF = r"S\d+(?:\s*[\u2020:]\s*L?\d+(?:\s*[-\u2013]\s*L?\d+)?)?"
+REF_GROUP = re.compile(rf"[\[\u3010]\s*({_REF}(?:\s*[,;]\s*{_REF})*)\s*[\]\u3011]")
 _FENCE = re.compile(r"```.*?```", re.S)
 _INLINE = re.compile(r"`([^`\n]{1,160})`")
 _CODE_EXT = r"(?:py|pyi|js|jsx|mjs|cjs|ts|tsx|java|go|rb|rs|c|h|cpp|hpp|cs|php|kt|swift|scala|sh|sql|md|rst|yaml|yml|toml|json|ini|cfg|html|css)"
@@ -87,7 +90,7 @@ def validate_citations(
     cited: list[str] = []
 
     def fix(match: re.Match[str]) -> str:
-        refs = [r.strip() for r in re.split(r"[,;]", match.group(1))]
+        refs = re.findall(r"S\d+", match.group(1))
         good = [r for r in refs if r in valid_refs]
         bad = [r for r in refs if r not in valid_refs]
         invalid.extend(bad)

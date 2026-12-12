@@ -67,3 +67,22 @@ async def test_password_change(client, auth_headers):
     assert (
         await client.post("/api/v1/auth/login", json={"email": "dev@example.com", "password": "correct-horse-battery"})
     ).status_code == 401
+
+
+async def test_saved_key_after_secret_key_rotation_gives_clear_error(client, auth_headers, db, monkeypatch):
+    import pytest
+
+    from app.core.config import get_settings
+    from app.core.errors import ServiceUnavailableError
+    from app.models import User
+    from app.services.llm.resolve import resolve_llm
+
+    await client.put(
+        "/api/v1/settings/llm",
+        json={"provider": "groq", "model": None, "api_key": "gsk_abcdef123456"},
+        headers=auth_headers,
+    )
+    user = await db.scalar(select(User))
+    monkeypatch.setattr(get_settings(), "secret_key", "a-different-secret-key-a-different-secret-key")
+    with pytest.raises(ServiceUnavailableError, match="Re-enter it in Settings"):
+        await resolve_llm(db, user)

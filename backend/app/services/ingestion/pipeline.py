@@ -145,6 +145,7 @@ async def _run(
     repo.default_branch, repo.head_sha, repo.description = meta.default_branch, meta.head_sha, meta.description
     repo.primary_language, repo.stars, repo.size_kb = meta.primary_language, meta.stars, meta.size_kb
     repo.embedding_model, repo.embedding_dimensions = provider.model, provider.dimensions
+    repo.embedding_semantic = provider.semantic
     job.commit_sha = meta.head_sha
     await _set_job(session, job, phase="tree")
 

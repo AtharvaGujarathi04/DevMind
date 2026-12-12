@@ -9,12 +9,12 @@ export interface Repository {
   default_branch: string; head_sha: string | null; primary_language: string | null; stars: number | null; size_kb: number | null;
   status: RepoStatus; status_message: string | null; tree_file_count: number; indexed_file_count: number; skipped_file_count: number;
   symbol_count: number; chunk_count: number; indexed_bytes: number; skip_summary: Record<string, number>;
-  language_stats: Record<string, LanguageStat>; is_truncated: boolean; embedding_model: string | null; embedding_dimensions: number | null;
+  language_stats: Record<string, LanguageStat>; is_truncated: boolean; embedding_model: string | null; embedding_dimensions: number | null; embedding_semantic: boolean | null;
   last_indexed_at: string | null; created_at: string;
 }
 
 export interface IndexingJob {
-  id: string; repository_id: string; status: "queued" | "running" | "completed" | "failed"; phase: string; commit_sha: string | null;
+  id: string; repository_id: string; status: "queued" | "running" | "completed" | "failed" | "cancelled"; phase: string; commit_sha: string | null;
   files_total: number; files_done: number; files_unchanged: number; chunks_total: number; chunks_embedded: number; chunks_reused: number;
   progress_ratio: number; error: string | null; report: { skipped?: Record<string, number>; failed_files?: { path: string; error: string }[]; warnings?: string[]; embedding?: { provider: string; model: string; dimensions: number; semantic: boolean } };
   started_at: string | null; finished_at: string | null; created_at: string;

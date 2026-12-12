@@ -2,6 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.errors import ServiceUnavailableError
 from app.core.security import decrypt_secret
 from app.models import User, UserApiKey
 from app.services.llm.base import LLMClient, LLMHandle
@@ -26,7 +27,14 @@ async def resolve_llm(session: AsyncSession, user: User) -> LLMHandle:
             select(UserApiKey).where(UserApiKey.user_id == user.id, UserApiKey.provider == user.llm_provider)
         )
         if key:
-            client = OpenAICompatClient(user.llm_provider, decrypt_secret(key.encrypted_key), user.llm_model)
+            try:
+                api_key = decrypt_secret(key.encrypted_key)
+            except ValueError as exc:  # SECRET_KEY was rotated after the key was stored
+                raise ServiceUnavailableError(
+                    "Your saved LLM API key can no longer be decrypted (the server SECRET_KEY changed). "
+                    "Re-enter it in Settings."
+                ) from exc
+            client = OpenAICompatClient(user.llm_provider, api_key, user.llm_model)
             return LLMHandle(client, user.llm_provider, client.model, "user")
     if s.llm_provider != "local" and s.llm_api_key:
         client = OpenAICompatClient(s.llm_provider, s.llm_api_key, s.llm_model, s.llm_base_url)
